@@ -498,6 +498,17 @@ function seed() {
   await page.click('[data-act=showSummary]'); await page.waitForSelector('#sheet .show');
   check('요약 보기: 폰 화면에 그림과 적은 것들이 뜸', !!(await page.$('#sheet .show svg.flow-chart')) && (await text('#sheet .st')).includes('진료용 요약') && (await text('#sheet .top-note')).includes('기록') && !(await text('#sheet')).includes('변경 기록')
     && await page.$eval('#sheet .show', (el) => el.scrollWidth <= el.clientWidth + 1));
+  // 요약 화면에서 바로 끄기: 딱지를 누르면 그 선이, "숨기기"를 누르면 그 묶음이 빠지고, 숨긴 것은 아래에 남아 다시 켤 수 있다
+  await page.click('#sheet .flowkeys [data-k=energy]');
+  check('요약 화면의 딱지를 누르면 그 선이 꺼지고 화면은 그대로 떠 있음', (await page.getAttribute('#sheet .flowkeys [data-k=energy]', 'aria-pressed')) === 'false' && (await store()).settings.flowOff.includes('energy') && !!(await page.$('#sheet .show svg.flow-chart')));
+  await page.click('#sheet .flowkeys [data-k=energy]');
+  await page.click('#sheet .sec [data-act=sumToggle][data-k=flags]');
+  check('요약 화면에서 묶음을 숨기면 빠지고 아래에 이름이 남음', !(await page.$('#sheet .sec [data-k=flags]')) && (await text('#sheet .flowkeys >> nth=-1')).includes('눈에 띄는 날') && (await store()).settings.sumOff.join() === 'flags');
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  check('숨긴 묶음은 종이에도 안 나옴', !(await page.textContent('#printout')).includes('눈에 띄는 날'));
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.click('#sheet .flowkeys [data-act=sumToggle][data-k=flags]');
+  check('숨긴 것을 누르면 다시 나옴', !!(await page.$('#sheet .sec [data-k=flags]')) && (await store()).settings.sumOff.length === 0);
   await page.click('#sheet [data-act=close]'); await page.waitForTimeout(350);
   // 인쇄용 한 장: 종이 크기에 맞춘 배치가 따로 채워지고, 화면에서는 안 보인다
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));

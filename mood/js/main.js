@@ -48,6 +48,14 @@ function fillPrintout() {
   $('#printout').innerHTML = $('.lock') ? '' : printoutHtml(clinicDays(), clinicSince());
 }
 
+// 진료용 요약 화면이 떠 있으면 보던 자리를 지킨 채 다시 그린다 (그 화면에서 선이나 묶음을 껐을 때)
+function redrawSummary() {
+  if (!$('#sheet .show')) return;
+  const y = sheet.scrollTop;
+  openSummary(clinicDays(), clinicSince());
+  sheet.scrollTop = y;
+}
+
 function redrawSettings() {
   const y = sheet.scrollTop;
   openSettings();
@@ -155,6 +163,13 @@ const actions = {
     const k = el.dataset.k, off = db.settings.flowOff || [];
     db.settings.flowOff = off.includes(k) ? off.filter((x) => x !== k) : [...off, k];
     save(); render();
+    redrawSummary();
+  },
+  // 진료용 요약 화면에서 묶음(말하고 싶은 것, 약, 메모 등)을 숨기거나 다시 보인다
+  sumToggle: (el) => {
+    const k = el.dataset.k, off = db.settings.sumOff || [];
+    db.settings.sumOff = off.includes(k) ? off.filter((x) => x !== k) : [...off, k];
+    save(); redrawSummary();
   },
   // 처음 화면의 "예시 보기": 흐름 화면을 예시 기록으로 연다 (예시가 26주치라 6달 보기로)
   demoFlow: () => { ui.demo = true; ui.tab = 'trend'; trend.mode = 'half'; trend.anchor = today(); trend.pick = null; toTop(); render(); enterApp(); },

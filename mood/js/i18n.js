@@ -271,6 +271,8 @@ const DICT = {
   '취소': 'Cancel',
   '완료': 'Done',
   '설정': 'Settings',
+  '숨기기': 'Hide',
+  '숨긴 것 (누르면 다시 보여요)': 'Hidden (tap to show again)',
   '아니요': 'No',
   '많이': 'A lot',
   '이 기분 때문에 평소 하던 일이 달라졌나요?': 'Did this mood change how your usual day went?',
