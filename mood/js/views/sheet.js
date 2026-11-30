@@ -98,11 +98,11 @@ export function sheetHtml({ cols, width, labels = [], guides = [], pick = null, 
   const H = tall ? 196 : 120, yS = (v) => 6 + (1 - v / 10) * (H - 12);
   const anyMissed = itemOn('meds') && cols.some((c) => c.missed), anyLog = cols.some((c) => c.log.length);
   // 색으로 그릴 때도 굵기는 다르게 둔다 (흑백으로 뽑아도 기분 선이 구분되게)
-  const LINES = [colors ? ['conf', T('자신감'), 1.5, 'style="stroke:var(--line3)"', '<i style="background:var(--line3)"></i>']
+  const LINES = [colors ? ['conf', T('자신감'), 1.2, 'style="stroke:var(--line3)" stroke-opacity=".8"', '<i style="background:var(--line3)"></i>']
     : ['conf', T('자신감'), 1.4, 'style="stroke:var(--ink)" stroke-opacity=".55" stroke-dasharray="5 4"', '<i class="dash"></i>'],
-  colors ? ['energy', T('에너지'), 1.9, 'style="stroke:var(--line2)"', '<i style="background:var(--line2)"></i>']
+  colors ? ['energy', T('에너지'), 1.2, 'style="stroke:var(--line2)" stroke-opacity=".8"', '<i style="background:var(--line2)"></i>']
     : ['energy', T('에너지'), 1.4, 'style="stroke:var(--ink)" stroke-opacity=".55"', '<i style="opacity:.55"></i>'],
-    ['mood', T('기분'), 2.6, `style="stroke:${accent}"`, `<i style="background:${accent};height:3px"></i>`]].filter(([k]) => itemOn(k));
+    ['mood', T('기분'), colors ? 3.4 : 2.6, `style="stroke:${accent}"`, `<i style="background:${accent};height:3px"></i>`]].filter(([k]) => itemOn(k));
   const marks = !on('log') ? '' : cols.map((c, i) => c.log.map((x) => `<line x1="${cx(i).toFixed(1)}" x2="${cx(i).toFixed(1)}" y1="0" y2="${H}" style="stroke:var(--${x.kind === 'med' ? 'ink' : 'muted'})" stroke-opacity="${x.kind === 'med' ? 0.8 : 0.5}"${x.kind === 'med' ? '' : ' stroke-dasharray="3 3"'}/>`).join('')).join('');
   const shown = LINES.filter(([k]) => on(k));
   // 기분이 갑자기 내려간 날의 메모. "갑자기"는 앞의 기록(사흘 안)보다 DROP 이상 낮아진 날로 본다 (근거 없이 내가 정한 기준).

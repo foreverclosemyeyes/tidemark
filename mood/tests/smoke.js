@@ -225,15 +225,22 @@ function seed() {
   check('최근 7일 읽기: 잠자는 시간대가 당겨진 것을 짚어 줌', (await text('.state')).includes('잠자는 시간대가 평소보다') && (await text('.state')).includes('당겨짐'));
   check('최근 7일 읽기: 언제부터 며칠째인지도 말함',(await text('.state .flow')).includes('일째') && (await text('.state .flow')).includes('경조증 기준 기간(4일)을 넘음'));
   check('최근 7일 읽기: 들뜬 날이 이어지면 겹치는 점을 근거와 함께 보여 줌', (await text('.state')).includes('경조증·조증 때의 모습과 많이 겹쳐요') && (await text('.state')).includes('경조증 기준 증상 7가지 중') && (await text('.state')).includes('진단이 아니에요'));
+  // 예시 기록은 어제까지라 월요일에는 이번 주가 비어 있다. 그때만 오늘 기록을 하나 넣어 주 보기에 그릴 것이 있게 한다.
+  if (new Date().getDay() === 1) {
+    await page.evaluate(([k, t]) => { const d = JSON.parse(localStorage.getItem(k)); d.entries[t] = { date: t, mood: 6, energy: 6, conf: 6, anx: 1, sleepMin: 420, meds: [], signs: {}, note: '' }; localStorage.setItem(k, JSON.stringify(d)); }, [KEY, today]);
+    await page.reload(); await page.waitForSelector('h1');
+  }
+  // 그려진 선의 수. 기록이 하루뿐인 주는 선 대신 점으로 그려진다.
+  const drawn = async () => (await page.$$('.flow svg.flow-chart path')).length || (await page.$$('.flow svg.flow-chart circle')).length;
   await page.click('[data-tab=trend]');
-  check('주 흐름: 한 장에 기분·에너지 선, 잠, 띠가 같은 가로축에 (항목마다 따로 있던 카드는 없음)', (await page.$$('#app .flow')).length === 1 && (await page.$$('.flow svg.flow-chart path')).length === 3
+  check('주 흐름: 한 장에 기분·에너지 선, 잠, 띠가 같은 가로축에 (항목마다 따로 있던 카드는 없음)', (await page.$$('#app .flow')).length === 1 && (await drawn()) === 3
     && (await page.$eval('.flow svg.flow-strip', (el) => Number(el.dataset.n))) === 7 && (await text('.flow')).includes('스트레스') && !(await page.$('.mcard')));
   // 선과 띠는 하나씩 끌 수 있고, 꺼 둔 것은 남는다
   await page.click('.flowkeys [data-k=conf]'); await page.click('.flowkeys [data-k=stress]');
-  check('딱지를 누르면 그 선·띠가 꺼짐 (자신감, 스트레스)', (await page.$$('.flow svg.flow-chart path')).length === 2 && !(await text('.flow')).includes('스트레스') && (await store()).settings.flowOff.join() === 'conf,stress'
+  check('딱지를 누르면 그 선·띠가 꺼짐 (자신감, 스트레스)', (await drawn()) === 2 && !(await text('.flow')).includes('스트레스') && (await store()).settings.flowOff.join() === 'conf,stress'
     && (await page.getAttribute('.flowkeys [data-k=conf]', 'aria-pressed')) === 'false');
   await page.reload(); await page.waitForSelector('h1'); await page.click('[data-tab=trend]');
-  check('꺼 둔 것은 다시 열어도 꺼져 있음', (await page.$$('.flow svg.flow-chart path')).length === 2 && !(await text('.flow')).includes('스트레스'));
+  check('꺼 둔 것은 다시 열어도 꺼져 있음', (await drawn()) === 2 && !(await text('.flow')).includes('스트레스'));
   await page.click('.flowkeys [data-k=stress]');
   check('다시 누르면 켜짐', (await text('.flow')).includes('스트레스') && (await store()).settings.flowOff.join() === 'conf');
   check('약은 띠로 그리지 않음', !(await text('.flow')).includes('브린텔릭스'));
@@ -483,6 +490,7 @@ function seed() {
 
   // 진료용 요약을 폰 화면으로 보기 (의사에게 폰으로 보여 줄 때): 말하고 싶은 것, 그림, 약, 메모가 한 줄로 서고 평균 숫자·변경 기록은 없다
   await page.click('[data-tab=clinic]');
+  await page.click('[data-act=clinicWeeks][data-w="2"]');   // 기간을 2주로 고정 (기본은 지난 진료부터라 날 수가 날마다 달라진다)
   await page.click('[data-act=showSummary]'); await page.waitForSelector('#sheet .show');
   check('요약 보기: 폰 화면에 그림과 적은 것들이 뜸', !!(await page.$('#sheet .show svg.flow-chart')) && (await text('#sheet .st')).includes('진료용 요약') && (await text('#sheet .top-note')).includes('기록') && !(await text('#sheet')).includes('변경 기록')
     && await page.$eval('#sheet .show', (el) => el.scrollWidth <= el.clientWidth + 1));
