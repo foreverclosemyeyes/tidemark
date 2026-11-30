@@ -75,7 +75,8 @@ export function columns(start, count, span, src) {
 // guides: 세로 줄을 그을 칸 번호들 (주나 달이 바뀌는 자리). pick: 고른 칸 (없으면 null). scale: 글자 크기 배수.
 // 돌려주는 것: { keys: 무엇이 그려져 있는지 알려 주는 딱지들 (누르면 그 선·띠가 꺼지고 켜진다. 꺼 둔 것은 settings.flowOff에 남는다), body: 그림 }
 // 처음에는 전부 켜져 있고, 필요 없는 것을 사용자가 끈다 (사용자가 정함, 2026-11-25). 설정에서 꺼 둔 기록 항목은 딱지도 없다.
-// colors: 요약용. 기분은 색이 있는 굵은 선, 에너지는 흰(종이에서는 짙은) 가는 실선, 자신감은 회색 가는 실선으로 그린다. 점선은 쓰지 않는다
+// colors: 요약용. 기분은 색이 있는 굵은 선, 에너지는 밝은 회색 가는 실선, 자신감은 더 옅은 회색 가는 실선으로 그린다. 점선은 쓰지 않는다
+// (에너지를 흰색으로 했더니 기분보다 흰 선이 더 눈에 띈다고 해서 둘 다 회색으로 낮췄다, 2026-11-30)
 // (의사가 읽을 때 점선이 헷갈린다고 해서 주황·파랑을 넣었다가, 색 대신 흰색·회색으로 나누자고 사용자가 정함, 2026-11-30).
 // tall: 그림을 위아래로 키우고 가로 눈금을 촘촘히 긋는다 (종이용. 종이는 너비가 넓어서 화면과 같은 높이로 그리면 납작해 읽기 어렵다고 함, 2026-11-27).
 // callouts: 기분이 갑자기 내려간 날에 메모가 있으면 그 메모를 짧게 줄여 그래프 위에 화살표와 함께 띄운다 (종이용. 사용자가 요청, 2026-11-27).
@@ -100,9 +101,9 @@ export function sheetHtml({ cols, width, labels = [], guides = [], pick = null, 
   const H = tall ? 196 : 120, yS = (v) => 6 + (1 - v / 10) * (H - 12);
   const anyMissed = itemOn('meds') && cols.some((c) => c.missed), anyLog = cols.some((c) => c.log.length);
   // 색으로 그릴 때도 굵기는 다르게 둔다 (흑백으로 뽑아도 기분 선이 구분되게)
-  const LINES = [colors ? ['conf', T('자신감'), 1.3, 'style="stroke:var(--muted)"', '<i style="background:var(--muted)"></i>']
+  const LINES = [colors ? ['conf', T('자신감'), 1.3, 'style="stroke:var(--ink)" stroke-opacity=".3"', '<i style="opacity:.3"></i>']
     : ['conf', T('자신감'), 1.4, 'style="stroke:var(--ink)" stroke-opacity=".55" stroke-dasharray="5 4"', '<i class="dash"></i>'],
-  colors ? ['energy', T('에너지'), 1.3, 'style="stroke:var(--ink)"', '<i></i>']
+  colors ? ['energy', T('에너지'), 1.3, 'style="stroke:var(--ink)" stroke-opacity=".55"', '<i style="opacity:.55"></i>']
     : ['energy', T('에너지'), 1.4, 'style="stroke:var(--ink)" stroke-opacity=".55"', '<i style="opacity:.55"></i>'],
     ['mood', T('기분'), colors ? 3.4 : 2.6, `style="stroke:${accent}"`, `<i style="background:${accent};height:3px"></i>`]].filter(([k]) => itemOn(k));
   const marks = !on('log') ? '' : cols.map((c, i) => c.log.map((x) => `<line x1="${cx(i).toFixed(1)}" x2="${cx(i).toFixed(1)}" y1="0" y2="${H}" style="stroke:var(--${x.kind === 'med' ? 'ink' : 'muted'})" stroke-opacity="${x.kind === 'med' ? 0.8 : 0.5}"${x.kind === 'med' ? '' : ' stroke-dasharray="3 3"'}/>`).join('')).join('');

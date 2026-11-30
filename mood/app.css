@@ -361,7 +361,7 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
 .logadd { justify-content: flex-start; gap: 8px; }
 
 /* 인쇄·PDF: 요약 부분만, 흰 바탕에 검은 글씨로 (누르는 것들은 뺀다) */
-/* 진료용 요약(의사에게 보여 주는 화면과 종이)의 그래프에서 기분 선의 색. 에너지는 흰색(종이에서는 짙은 색), 자신감은 회색으로 그린다. */
+/* 진료용 요약(의사에게 보여 주는 화면과 종이)의 그래프에서 기분 선의 색. 에너지와 자신감은 밝기가 다른 회색으로 그린다. */
 :root { --line1: #4fa873; }
 /* 의사에게 보여 주는 화면: 딱지는 무엇이 그려졌는지만 알려 준다 (눌러도 꺼지지 않는다) */
 .show .flowkeys { margin: 20px 4px 8px; gap: 4px 14px; }
