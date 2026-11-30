@@ -105,6 +105,7 @@ function seed() {
   check('보통 값에서는 체크리스트 숨김', await page.isHidden('#signs'));
   await page.fill('#f-mood', '8');
   check('기분 7 이상이면 체크리스트 표시', await page.isVisible('#signs'));
+  await page.click('[data-field=impact] [data-v="2"]');   // 이 기분 때문에 평소 하던 일이 달라졌나요? → 많이
   check('기분 값에 이름이 붙음', (await text('#n-mood')) === '신남');
   await page.click('[data-sign=racing]');
   await page.click('[data-field=stress] [data-v="3"]');
@@ -122,6 +123,9 @@ function seed() {
   await page.click('.savebar [data-act=save]');
   let e = (await store()).entries[today];
   check('기록 저장', e && e.mood === 8 && e.stress === 3 && e.dep === undefined && e.sleepMin === 325 && e.signs.racing === true && e.caffeine === 6 && e.meds[0].name === '알프람', JSON.stringify(e));
+  await page.click('[data-tab=trend]'); await page.click('[data-mode=month]');
+  check('기분이 높은 날에 "생활이 달라졌다"고 적으면 저장되고, 흐름의 기분 선에 표시됨', e.impact === 2 && (await page.$$('.flow svg.flow-chart .flow-impact')).length === 1 && (await text('.flowkeys')).includes('생활이 달라진 날'));
+  await page.click('[data-tab=today]');
   check('안 만진 항목은 빈 값으로 남음', e.energy === null && e.conf === null && e.appetite === null && e.si === null && e.anx === null, JSON.stringify(e));
   check('약을 체크하면 시각이 찍힘', /^\d\d:\d\d$/.test(e.meds[0].at), JSON.stringify(e.meds));
   check('메모는 여러 줄, 글자 그대로 표시', e.note === '<b>메모</b>\n둘째 줄' && (await page.$$('#app b >> text=메모')).length === 0 && (await text('#app .note')).includes('<b>메모</b>'));
@@ -497,7 +501,7 @@ function seed() {
   await page.click('#sheet [data-act=close]'); await page.waitForTimeout(350);
   // 인쇄용 한 장: 종이 크기에 맞춘 배치가 따로 채워지고, 화면에서는 안 보인다
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  check('인쇄할 때 종이용 한 장이 채워짐 (머리말 · 숫자 칸 · 그림)', !(await page.$('#printout .po-stat')) && !(await page.textContent('#printout')).includes('변경 기록') && !!(await page.$('#printout .po-head h1')) && !!(await page.$('#printout svg.flow-chart')) && (await page.$eval('#printout svg.flow-strip', (el) => Number(el.dataset.n))) === 14 && /--line[23]/.test(await page.$eval('#printout svg.flow-chart', (el) => el.innerHTML) + await page.$eval('#printout .flowkeys', (el) => el.innerHTML)));
+  check('인쇄할 때 종이용 한 장이 채워짐 (머리말 · 숫자 칸 · 그림)', !(await page.$('#printout .po-stat')) && !(await page.textContent('#printout')).includes('변경 기록') && !!(await page.$('#printout .po-head h1')) && !!(await page.$('#printout svg.flow-chart')) && (await page.$eval('#printout svg.flow-strip', (el) => Number(el.dataset.n))) === 14 && /--line1/.test(await page.$eval('#printout svg.flow-chart', (el) => el.innerHTML) + await page.$eval('#printout .flowkeys', (el) => el.innerHTML)));
   check('종이용 한 장은 화면에서는 안 보임', await page.$eval('#printout', (x) => getComputedStyle(x).display === 'none'));
   await page.emulateMedia({ media: 'print' });
   check('인쇄에서는 종이용 한 장만 보임', await page.evaluate(() => getComputedStyle(document.querySelector('#printout')).display === 'block' && getComputedStyle(document.querySelector('#app')).display === 'none'));

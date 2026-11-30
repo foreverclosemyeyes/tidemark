@@ -361,8 +361,8 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
 .logadd { justify-content: flex-start; gap: 8px; }
 
 /* 인쇄·PDF: 요약 부분만, 흰 바탕에 검은 글씨로 (누르는 것들은 뺀다) */
-/* 진료용 요약(의사에게 보여 주는 화면과 종이)의 그래프에서만 쓰는 기분 · 에너지 · 자신감 선의 색. 다른 화면은 색 하나 그대로. */
-:root { --line1: #4fa873; --line2: #d08a4a; --line3: #5b86c9; }
+/* 진료용 요약(의사에게 보여 주는 화면과 종이)의 그래프에서 기분 선의 색. 에너지는 흰색(종이에서는 짙은 색), 자신감은 회색으로 그린다. */
+:root { --line1: #4fa873; }
 /* 의사에게 보여 주는 화면: 딱지는 무엇이 그려졌는지만 알려 준다 (눌러도 꺼지지 않는다) */
 .show .flowkeys { margin: 20px 4px 8px; gap: 4px 14px; }
 .show .flowkeys button { padding: 0; background: none; color: var(--muted); font-size: calc(11.5px * var(--fs, 1.12)); pointer-events: none; }
@@ -399,7 +399,7 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
   #printout .flowkeys { margin: 0 0 8px; gap: 3px 13px; }
   #printout .flowkeys button { padding: 0; background: none; color: var(--muted); font-size: 10px; }
   #printout .flowkeys button[aria-pressed=false] { display: none; }
-  #printout .flowkeys i:not(.bar) { width: 13px; margin-right: 5px; }
+  #printout .flowkeys i:not(.bar):not(.ring) { width: 13px; margin-right: 5px; }
   .po-figs svg { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
   .po-figs svg + svg { margin-top: 14px; }
   #printout .yrow { margin-top: 9px; }
@@ -473,6 +473,7 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
 .flowkeys i { display: inline-block; width: 16px; height: 2px; border-radius: 2px; background: var(--ink); vertical-align: middle; margin: -2px 6px 0 0; }
 .flowkeys i.dash { background: repeating-linear-gradient(90deg, var(--ink) 0 5px, transparent 5px 8px); opacity: .55; }
 .flowkeys i.bar { width: 1.5px; height: 12px; border-radius: 0; }
+.flowkeys i.ring { width: 8px; height: 8px; border-radius: 50%; background: none; border: 2px solid var(--ink); }
 .flow > .yrow:first-child { margin-top: 0; }
 /* AI가 쓴 풀이 */
 .ai { padding: 16px; line-height: 1.6; font-size: calc(14.5px * var(--fs, 1.12)); overflow-wrap: anywhere; }

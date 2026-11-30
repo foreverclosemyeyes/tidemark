@@ -52,6 +52,7 @@ export function summaryRows(s) {
   const num = (x) => (Number.isInteger(x) ? String(x) : one(x));
   const dur = (m) => durText(Math.round(m));
   const flags = [
+    [T('높은 기분으로 생활이 달라진 날'), s.impact],
     [T('스트레스 높음 이상'), s.high.stress], [T('불안 높음 이상'), s.high.anx],
     [T('정신병적 증상'), s.high.psy], [T('죽고 싶은 생각'), s.high.si], [T('5시간 미만 수면'), s.shortSleep], [T('생리'), s.period],
   ].filter(([, list]) => list.length).map(([name, list]) => [name, `${F('{0}일', list.length)} · ${dateList(list)}`]);

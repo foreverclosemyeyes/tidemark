@@ -64,6 +64,7 @@ export function columns(start, count, span, src) {
       start: dates[0], end: dates[span - 1], n: list.length, mood: mean('mood'), energy: mean('energy'), conf: mean('conf'), sleep: mean('sleepMin'),
       stress: level('stress'), anx: level('anx'), si: top((e) => e.si), panic: Math.min(4, top((e) => e.panic)), psy: top((e) => e.psy), period: list.some((e) => e.period) ? 3 : 0,
       custom: Object.fromEntries(customs.map((d) => [d.id, top((e) => customLevel(d, (e.custom || {})[d.id]))])),
+      impact: top((e) => e.impact),
       note: span === 1 && list[0] ? list[0].note || '' : '',   // 하루가 한 칸일 때만 그날 메모
       missed: dates.filter(src.missed).length, log: src.log.filter((x) => x.date >= dates[0] && x.date <= dates[span - 1]),
     };
@@ -74,7 +75,8 @@ export function columns(start, count, span, src) {
 // guides: 세로 줄을 그을 칸 번호들 (주나 달이 바뀌는 자리). pick: 고른 칸 (없으면 null). scale: 글자 크기 배수.
 // 돌려주는 것: { keys: 무엇이 그려져 있는지 알려 주는 딱지들 (누르면 그 선·띠가 꺼지고 켜진다. 꺼 둔 것은 settings.flowOff에 남는다), body: 그림 }
 // 처음에는 전부 켜져 있고, 필요 없는 것을 사용자가 끈다 (사용자가 정함, 2026-11-25). 설정에서 꺼 둔 기록 항목은 딱지도 없다.
-// colors: 에너지·자신감 선을 점선·흐린 선 대신 다른 색으로 그린다 (종이용. 의사가 읽을 때는 색이 덜 헷갈린다고 사용자가 정함, 2026-11-27. 화면은 색 하나 그대로).
+// colors: 요약용. 기분은 색이 있는 굵은 선, 에너지는 흰(종이에서는 짙은) 가는 실선, 자신감은 회색 가는 실선으로 그린다. 점선은 쓰지 않는다
+// (의사가 읽을 때 점선이 헷갈린다고 해서 주황·파랑을 넣었다가, 색 대신 흰색·회색으로 나누자고 사용자가 정함, 2026-11-30).
 // tall: 그림을 위아래로 키우고 가로 눈금을 촘촘히 긋는다 (종이용. 종이는 너비가 넓어서 화면과 같은 높이로 그리면 납작해 읽기 어렵다고 함, 2026-11-27).
 // callouts: 기분이 갑자기 내려간 날에 메모가 있으면 그 메모를 짧게 줄여 그래프 위에 화살표와 함께 띄운다 (종이용. 사용자가 요청, 2026-11-27).
 export function sheetHtml({ cols, width, labels = [], guides = [], pick = null, scale = 1, colors = false, tall = false, callouts = false }) {
@@ -98,13 +100,18 @@ export function sheetHtml({ cols, width, labels = [], guides = [], pick = null, 
   const H = tall ? 196 : 120, yS = (v) => 6 + (1 - v / 10) * (H - 12);
   const anyMissed = itemOn('meds') && cols.some((c) => c.missed), anyLog = cols.some((c) => c.log.length);
   // 색으로 그릴 때도 굵기는 다르게 둔다 (흑백으로 뽑아도 기분 선이 구분되게)
-  const LINES = [colors ? ['conf', T('자신감'), 1.2, 'style="stroke:var(--line3)" stroke-opacity=".8"', '<i style="background:var(--line3)"></i>']
+  const LINES = [colors ? ['conf', T('자신감'), 1.3, 'style="stroke:var(--muted)"', '<i style="background:var(--muted)"></i>']
     : ['conf', T('자신감'), 1.4, 'style="stroke:var(--ink)" stroke-opacity=".55" stroke-dasharray="5 4"', '<i class="dash"></i>'],
-  colors ? ['energy', T('에너지'), 1.2, 'style="stroke:var(--line2)" stroke-opacity=".8"', '<i style="background:var(--line2)"></i>']
+  colors ? ['energy', T('에너지'), 1.3, 'style="stroke:var(--ink)"', '<i></i>']
     : ['energy', T('에너지'), 1.4, 'style="stroke:var(--ink)" stroke-opacity=".55"', '<i style="opacity:.55"></i>'],
     ['mood', T('기분'), colors ? 3.4 : 2.6, `style="stroke:${accent}"`, `<i style="background:${accent};height:3px"></i>`]].filter(([k]) => itemOn(k));
   const marks = !on('log') ? '' : cols.map((c, i) => c.log.map((x) => `<line x1="${cx(i).toFixed(1)}" x2="${cx(i).toFixed(1)}" y1="0" y2="${H}" style="stroke:var(--${x.kind === 'med' ? 'ink' : 'muted'})" stroke-opacity="${x.kind === 'med' ? 0.8 : 0.5}"${x.kind === 'med' ? '' : ' stroke-dasharray="3 3"'}/>`).join('')).join('');
   const shown = LINES.filter(([k]) => on(k));
+  // 기분이 높은 날 가운데 "그 기분 때문에 생활이 달라졌다"고 적은 날: 기분 선의 그 점에 고리(조금) 또는 크게 채운 점(많이).
+  // 그냥 신난 날과 구분해서 보이게 하려는 것이다 (constants.js의 IMPACT).
+  const anyImpact = itemOn('mood') && cols.some((c) => c.impact && c.mood != null);
+  const impacts = !anyImpact || !on('impact') || !shown.some(([k]) => k === 'mood') ? '' : cols.map((c, i) => (c.impact && c.mood != null
+    ? `<circle class="flow-impact" cx="${cx(i).toFixed(1)}" cy="${yS(c.mood).toFixed(1)}" r="${c.impact > 1 ? 6.2 : 4.4}" stroke-width="2.2" style="stroke:${c.impact > 1 ? 'var(--bg)' : accent};fill:${c.impact > 1 ? accent : 'var(--bg)'}"/>` : '')).join('');
   // 기분이 갑자기 내려간 날의 메모. "갑자기"는 앞의 기록(사흘 안)보다 DROP 이상 낮아진 날로 본다 (근거 없이 내가 정한 기준).
   // 많이 내려간 날부터 MAX_NOTES개까지, 서로 겹치지 않는 것만 띄운다. 글은 메모의 첫 마디만 짧게.
   const DROP = 2, MAX_NOTES = 4, NOTE_LEN = 14;
@@ -124,7 +131,7 @@ export function sheetHtml({ cols, width, labels = [], guides = [], pick = null, 
       <text x="${tx.toFixed(1)}" y="${(top + fsn + 1.5).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" style="fill:var(--text)">${esc(text)}</text></g>`;
   }).join('');
   const chart = !shown.length ? '' : svg(H + 6, `${vlines(H)}${grid((tall ? [0, 2, 4, 6, 8, 10] : [0, 5, 10]).map((v) => [v, String(v)]), yS)}${marks}
-    ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${notes}`, 'flow-chart');
+    ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${impacts}${notes}`, 'flow-chart');
 
   // 2. 잠 (0~12시간)
   const SH = tall ? 64 : 54, yZ = (m) => 4 + (1 - Math.min(m, 720) / 720) * (SH - 8);
@@ -169,6 +176,7 @@ export function sheetHtml({ cols, width, labels = [], guides = [], pick = null, 
     ...LINES.slice().reverse().map(([k, name, , , mark]) => chip(k, name, mark)),
     itemOn('sleep') ? chip('sleep', T('수면')) : '',
     ...STRIPS.map(([k, name]) => chip(k, name)),
+    anyImpact ? chip('impact', T('생활이 달라진 날'), `<i class="ring" style="border-color:${accent}"></i>`) : '',
     anyMissed ? chip('missed', T('약 안 먹은 날')) : '', anyLog ? chip('log', T('약 변경 · 진료'), '<i class="bar"></i>') : '',
   ].join('');
   const body = `${chart}${sleep}${strips}${missed}`;

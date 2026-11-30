@@ -56,6 +56,10 @@ export const SIGNS = [
   ['projects', T('새로운 일·프로젝트에 몰두')],
   ['impulsive', T('충동적인 지출이나 결정')],
 ];
+// 기분이 높은 날에 묻는 것: 그 기분 때문에 평소 하던 일(일·공부·사람 관계)이 달라졌는지. 저장 값은 0 · 1 · 2 (entry.impact, 안 골랐으면 없음).
+// 신난 것과 경조증 쪽을 기분 숫자만으로는 가를 수 없어서, 기분이 얼마나 좋았는지가 아니라 생활이 얼마나 흐트러졌는지로 단계를 매기는
+// NIMH 라이프 차트(NIMH-LCM)의 방식을 가져왔다 (사용자가 정함, 2026-11-30). 라이프 차트는 네 단계지만 날마다 고르기 쉽게 셋으로 줄였다 (줄인 것은 내가 정함).
+export const IMPACT = [T('아니요'), T('조금'), T('많이')];
 // 0~10 각 숫자에 붙는 이름
 export const NAMES = EN ? {
   mood: ['Very low', 'Low', 'Down', 'A bit down', 'Slightly flat', 'Neutral', 'Slightly good', 'Good', 'Elevated', 'Very elevated', 'Extremely elevated'],

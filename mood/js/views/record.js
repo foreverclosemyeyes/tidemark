@@ -1,7 +1,7 @@
 // 기록 화면
 // 한 번에 다 적지 않아도 된다: 만진 항목만 저장되고, 안 만진 항목은 빈 값(null)으로 남는다.
 // 아침에 수면만 적고 밤에 기분을 적는 식으로 같은 날을 여러 번 열어 이어 적을 수 있다.
-import { DRINKS, LEVELS, PSYCH, SIDE_EFFECTS, SIGNS, SYMPTOMS, cafMg, cafScore, isHigh, nameOf, onlyOn } from '../constants.js';
+import { DRINKS, IMPACT, LEVELS, PSYCH, SIDE_EFFECTS, SIGNS, SYMPTOMS, cafMg, cafScore, isHigh, nameOf, onlyOn } from '../constants.js';
 import { durText, longDate, sleepMinutes } from '../dates.js';
 import { $, closeSheet, esc, sheet, showSheet, toast } from '../dom.js';
 import { F, T } from '../i18n.js';
@@ -22,7 +22,7 @@ export function newDraft(date) {
   // 잠든·깬 시각은 가장 최근 기록을 기본값으로 보여 준다 (대부분 비슷하니까 덜 만져도 되게). 수면을 적겠다고 해야 저장된다.
   const last = Object.keys(db.entries).sort().reverse().map((k) => db.entries[k]).find((x) => x.bed && x.wake);
   const blank = {
-    date, mood: null, energy: null, conf: null, appetite: null, stress: null, anx: null, si: null, panic: null,
+    date, mood: null, energy: null, conf: null, impact: null, appetite: null, stress: null, anx: null, si: null, panic: null,
     sleepSet: false, bed: last ? last.bed : '23:30', wake: last ? last.wake : '07:00', tired: false,
     period: false, drinks: {}, meds: (db.taken[date] || []).slice(), note: '', signs: {}, fx: {}, psych: {}, custom: {},
   };
@@ -163,7 +163,9 @@ export function openRecord(date, focus) {
     <button type="button" data-panic="1" aria-label="${T('공황')} +">+</button></div></div></div>`;
   const one = (row) => `<section class="card list">${row}</section>`;
   const parts = {
-    signs: !itemOn('signs') ? '' : `<div id="signs" hidden><div class="sec">${T('오늘 이런 점이 있었나요?')}</div><section class="card list">${signsHtml()}</section></div>`,
+    signs: !itemOn('signs') ? '' : `<div id="signs" hidden><div class="sec">${T('이 기분 때문에 평소 하던 일이 달라졌나요?')}</div><section class="card list"><div class="li col">${seg('impact', IMPACT, d.impact)}</div></section>
+      <p class="secnote">${T('일 · 공부 · 사람 관계가 평소와 달랐는지예요. 감기처럼 다른 이유로 달라진 것은 빼고요.')}</p>
+      <div class="sec">${T('오늘 이런 점이 있었나요?')}</div><section class="card list">${signsHtml()}</section></div>`,
     symptoms: group(T('증상'), SYMPTOMS.filter(([k]) => itemOn(k)).map(symRow).join('') + (itemOn('panic') ? panicRow : '')),
     panic: one(panicRow),
     sleep: group(T('지난밤 수면'), itemOn('sleep') ? sleepHtml() : '', 'sleep'),
@@ -233,6 +235,7 @@ export function saveEntry() {
   db.entries[d.date] = {
     date: d.date, mood: d.mood, energy: d.energy, conf: d.conf, stress: d.stress, anx: d.anx, si: d.si,
     ...(d.dep != null ? { dep: d.dep } : {}),   // 예전에 적어 둔 우울 값은 그대로 지닌다
+    ...(isHigh(d) && d.impact != null ? { impact: d.impact } : {}),   // 기분이 높은 날에만 묻고, 그날에만 남긴다
     panic: d.panic || null, psych: onlyOn(d.psych), psy: onlyOn(d.psych) ? Math.min(4, Object.keys(onlyOn(d.psych)).length) : null,
     bed: d.sleepSet ? d.bed || null : null, wake: d.sleepSet ? d.wake || null : null,
     sleepMin: d.sleepSet ? sleepMinutes(d.bed, d.wake) : keepOldSleep ? prev.sleepMin : null,
