@@ -763,6 +763,15 @@
     return svg;
   }
 
+  // 능력치 아이콘 (스킨 그림 stat-….png 이 있을 때만): 이름표 바로 위에 얹음. 없으면 null
+  const STAT_ICON = { 지식: 'stat-knowledge', 배짱: 'stat-guts', 손재주: 'stat-proficiency', 친절: 'stat-kindness', 매력: 'stat-charm' };
+  function statIcon(stat, cls) {
+    const url = (state.theme.layout.skin || {})[STAT_ICON[stat]];
+    if (!url) return null;
+    const im = h('img', cls); im.src = url; im.alt = ''; im.draggable = false;
+    return im;
+  }
+
   function renderStats() {
     const head = $('#stats-title'); head.innerHTML = '';
     const sel = parse(state.selected);
@@ -782,6 +791,7 @@
       box.style.left = POS[i][0] + '%'; box.style.top = POS[i][1] + '%';
       const tag = h('div', 'ptag');
       tag.append(h('span', 'pname', s), h('b', 'plv', String(lv)));
+      const ico = statIcon(s, 'pico'); if (ico) box.append(ico);
       box.append(tag, h('div', 'prank', RANKS[s][lv - 1]));
       const t = today[s] || 0;
       const ctl = h('div', 'pctl');
@@ -1137,6 +1147,7 @@
       box.style.left = POS[i][0] + '%'; box.style.top = POS[i][1] + '%';
       const tag = h('div', 'ps2-tag');
       tag.append(h('span', 'ps2-name', st), h('b', 'ps2-lv', String(lv)));
+      const ico = statIcon(st, 'ps2-ico'); if (ico) box.append(ico);
       box.append(tag, h('div', 'ps2-rank', RANKS[st][lv - 1]));
       const ctl = h('div', 'ps2-ctl');
       const minus = h('button', null, '−'), plus = h('button', 'plus', '+');
