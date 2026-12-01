@@ -211,3 +211,8 @@ body.settings-open #settings { transform: none; }
 #settings .note { font-size: 12.5px; line-height: 1.55; }
 /* 묶음 제목도 또렷한 고딕으로 (굵은 장식 글씨체는 한글이 뭉개져 보임) */
 .sec summary { font-family: "Nanum Gothic", "Noto Sans KR Variable", sans-serif !important; font-weight: 800 !important; font-size: 15px; letter-spacing: 0; }
+/* 쓸 표정 고르기: 켜진 것은 흰 바탕, 꺼 둔 것은 어둡게 줄 그어서 */
+.face-off { flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0 2px; }
+.face-off .ctl-label { flex: 1 1 100%; }
+.face-off .btn.on { background: #fff; color: #0b0b0b; }
+.face-off .btn:not(.on) { opacity: .55; text-decoration: line-through; }

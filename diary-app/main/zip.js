@@ -34,7 +34,7 @@ function readZip(buf) {
 const MOOD_WORDS = {
   base: [/normal|neutral|default/],
   smile: [/smil|happy|grin|laugh/],
-  talk: [/talk|surpris|shock/],
+  talk: [/talk|speak/], // '놀람' 그림을 여기 쓰지 않음: 말할 때 기본↔놀란 얼굴이 번갈아 나와 어색함. 말하기는 입 조각으로 따로 만듦 (mouthFor)
   wink: [/wink|blush|shiny|greedy|smug/],
   serious: [/annoy|angry|anger|serious|scowl|frown|determin/],
   closed: [/closed|melanch|sad|squint|tired|sigh/],
@@ -48,7 +48,7 @@ function pickFaces(entries) {
     return { e, folder, variant: /\((?![^)]*(eye|mouth))/.test(folder), num: Number.isFinite(num) ? num : 999 };
   }).sort((a, b) => (a.variant - b.variant) || (a.num - b.num) || a.e.name.localeCompare(b.e.name));
   // 번호로 된 파일(b108_000_00.png …): 000 기본 / 001 웃음 / 002 짜증·진지 / 003 우울 / 004 놀람 / 006·008 홍조·반짝. 100 번대 이상이나 _01 은 옷이 다른 버전
-  const CODE = { base: [0], smile: [1, 11], serious: [2, 3], closed: [3, 5], talk: [4, 7, 10], wink: [6, 8, 11] };
+  const CODE = { base: [0], smile: [1, 11], serious: [2, 3], closed: [3, 5], wink: [6, 8, 11] };
   const flat = items.every((i) => !Object.values(MOOD_WORDS).some((res) => res.some((re) => re.test(i.folder))));
   for (const i of items) {
     const m = i.e.name.match(/_(\d{3})_(\d{2})\.png$/i);
@@ -65,8 +65,8 @@ function pickFaces(entries) {
     if (hit) { out[mood] = hit.e; used.add(hit.e); }
   }
   if (!out.base) { out.base = items[0].e; used.add(items[0].e); }
-  // 못 찾은 칸은 남은 그림으로 채우고, 그래도 없으면 기본 표정
-  for (const mood of Object.keys(MOOD_WORDS)) if (!out[mood]) { const rest = items.find((i) => !used.has(i.e) && !i.variant); if (rest) { out[mood] = rest.e; used.add(rest.e); } else out[mood] = out.base; }
+  // 못 찾은 칸은 남은 그림으로 채우고, 그래도 없으면 기본 표정 (말하기는 비워 둠: 아무 표정이나 넣으면 말할 때 얼굴이 통째로 바뀜)
+  for (const mood of Object.keys(MOOD_WORDS)) if (!out[mood] && mood !== 'talk') { const rest = items.find((i) => !used.has(i.e) && !i.variant); if (rest) { out[mood] = rest.e; used.add(rest.e); } else out[mood] = out.base; }
   return out;
 }
 
@@ -77,4 +77,13 @@ function labelFromFile(file) {
   return parts[parts.length - 1].replace(/\s*\(\d+\)\s*$/, '').trim() || s.trim();
 }
 
-module.exports = { readZip, pickFaces, labelFromFile };
+// 기본 표정 그림에 딸린 입 조각: { closed: 다문 입(원래 그림과 같은 모양), open: 벌린 입 } (없으면 null).
+// 이름은 '기본그림_m1.png'(다문 입) · '_m2'(조금 벌림) · '_m3'(벌림)
+function mouthFor(entries, baseEntry) {
+  const stem = baseEntry.name.replace(/\.png$/i, '');
+  const part = (n) => entries.find((e) => e.name.toLowerCase() === `${stem}_m${n}.png`.toLowerCase());
+  const closed = part(1), open = part(3) || part(2);
+  return closed && open ? { closed, open } : null;
+}
+
+module.exports = { readZip, pickFaces, mouthFor, labelFromFile };

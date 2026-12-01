@@ -460,12 +460,22 @@
       assets.slice(0, 6).forEach((a, k) => ctx.set(`assistant.faces.${D.face.MOODS[k][0]}`, { url: a.url, name: a.name }));
       if (assets.length) { commit(); render(); }
     }));
-    img.body.append(grid, r,
+    // 쓰지 않을 표정: 그림은 그대로 두고 그 표정만 안 나오게 (모든 캐릭터 공통 → 새로 넣는 캐릭터에도 그대로 적용)
+    const offRow = h('div', 'row-inline face-off');
+    const off = state.theme.facesOff || {};
+    offRow.append(h('span', 'ctl-label', '쓸 표정 (모든 캐릭터 공통)'));
+    for (const [key, ko] of D.face.MOODS) {
+      if (key === 'base') continue;
+      const b = btn(ko, 'sm' + (off[key] ? '' : ' on'), () => { ctx.set('facesOff', { ...off, [key]: !off[key] }); commit(); D.renderAll(); render(); });
+      b.title = off[key] ? `${ko} 표정을 다시 쓰기` : `${ko} 표정 끄기 (그 대신 기본 표정이 나와요)`;
+      offRow.append(b);
+    }
+    img.body.append(grid, r, offRow,
       C.slider(ctx, 'assistant.size', '그림 크기 (모든 캐릭터 공통)', 40, 600, 1, 'px'),
       C.slider(ctx, 'assistant.outline', '외곽선 두께', 0, 12, 0.5, 'px'),
       C.toggle(ctx, 'assistant.flip', '좌우 뒤집기'),
     );
-    img.body.append(note('투명 배경 PNG를 추천해요. 말할 때는 기본↔말하기가 번갈아 나오고, 가끔 눈감음으로 깜빡여요. Claude가 대답에 맞춰 웃음·윙크·진지 표정을 골라요. 그림은 이 컴퓨터에만 저장돼요.'));
+    img.body.append(note('투명 배경 PNG를 추천해요. 말할 때는 기본↔말하기가 번갈아 나오고(캐릭터 zip 으로 넣으면 말하기는 입만 벌린 그림으로 만들어져요), Claude가 대답에 맞춰 웃음·윙크·진지 표정을 골라요. 표정이 너무 자주 바뀌면 위의 <b>쓸 표정</b>에서 꺼 두세요. 그림은 이 컴퓨터에만 저장돼요.'));
     const hide = C.section('회사에서 숨기기', true);
     const bk = h('select');
     [['CommandOrControl+Shift+X', '⌘/Ctrl + Shift + X'], ['CommandOrControl+Shift+Space', '⌘/Ctrl + Shift + Space'], ['CommandOrControl+Alt+Space', '⌘/Ctrl + Option(Alt) + Space'], ['', '쓰지 않음']].forEach(([v, t]) => { const o = h('option', null, t); o.value = v; bk.append(o); });

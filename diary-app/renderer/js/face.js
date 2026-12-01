@@ -32,7 +32,8 @@
     const id = thinking ? 'think' : key === 'serious' ? 'joker' : key === 'closed' ? 'hurt' : key === 'smile' ? 'plain' : key === 'wink' ? (L.glare ? 'glare' : 'plain') : null;
     return id ? L[id] || null : null;
   };
-  const urlOf = (key) => { const l = lookFor(key); if (l && l.url) return l.url; const f = faces(); return (f[key] || f.base || null)?.url || null; };
+  // 꺼 둔 표정(설정의 '쓸 표정', 모든 캐릭터 공통)은 기본 표정으로 대신함
+  const urlOf = (key) => { const l = lookFor(key); if (l && l.url) return l.url; const f = faces(), off = D.state.theme.facesOff || {}; return ((off[key] ? null : f[key]) || f.base || null)?.url || null; };
   const hidden = () => !!D.state.settings.hideChar;
 
   // ---------- 그림 맞춰 놓기 ----------

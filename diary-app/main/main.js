@@ -1301,7 +1301,20 @@ function registerIpc() {
   });
   // 캐릭터 zip 하나로 표정 그림 6칸 채우기
   ipcMain.handle('cast:importZip', async () => {
-    const { readZip, pickFaces, labelFromFile } = require('./zip');
+    const { readZip, pickFaces, mouthFor, labelFromFile } = require('./zip');
+    const { findPatch, pastePatch } = require('./patch');
+    // '말하기' 그림 만들기: 기본 표정에 벌린 입 조각만 덧붙임 → 말할 때 입만 움직임. 조각이 없거나 자리를 못 찾으면 null (말하기 칸을 비워 둠)
+    const talkFace = (z, baseEntry) => {
+      const m = mouthFor(z.entries, baseEntry);
+      if (!m) return null;
+      const bmp = (e) => { const img = nativeImage.createFromBuffer(z.read(e)); const { width, height } = img.getSize(); return { px: img.toBitmap(), w: width, h: height }; };
+      const base = bmp(baseEntry), closed = bmp(m.closed), open = bmp(m.open);
+      if (!base.w || open.w !== closed.w || open.h !== closed.h) return null;
+      const at = findPatch(base.px, base.w, base.h, closed.px, closed.w, closed.h);
+      if (!at) return null;
+      const out = pastePatch(base.px, base.w, open.px, open.w, open.h, at.x, at.y);
+      return nativeImage.createFromBitmap(out, { width: base.w, height: base.h }).toPNG();
+    };
     const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: '캐릭터 zip', extensions: ['zip'] }] });
     if (r.canceled) return [];
     const out = [];
@@ -1312,6 +1325,10 @@ function registerIpc() {
         const picked = pickFaces(z.entries);
         const faces = {};
         for (const [mood, e] of Object.entries(picked)) { const a = saveAsset(z.read(e), path.basename(e.name)); faces[mood] = { url: a.url, name: a.name }; }
+        if (!faces.talk && picked.base) {
+          const png = (() => { try { return talkFace(z, picked.base); } catch (err) { console.error('[talk face]', err); return null; } })();
+          if (png) { const a = saveAsset(png, path.basename(picked.base.name).replace(/\.png$/i, '') + '_talk.png'); faces.talk = { url: a.url, name: a.name }; }
+        }
         out.push({ label: labelFromFile(path.basename(file)), faces, count: Object.keys(faces).length, royal: /royal/i.test(path.basename(file)) });
       } catch (err) { out.push({ label: path.basename(file), error: String(err.message || err) }); }
     }

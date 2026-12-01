@@ -115,6 +115,7 @@
     },
     castActive: 'ren', // 지금 비서 캐릭터 (ren / takemi / caroline / morgana)
     cast: {}, // 캐릭터별로 저장해 둔 이름·말투·그림
+    facesOff: {}, // 쓰지 않을 표정 { talk|smile|wink|serious|closed: true } (모든 캐릭터 공통)
     assistant: {
       name: '업무비서',
       tone: '차분하고 간결한 존댓말. 과한 감탄·칭찬·이모지 없이 핵심만 짧게.',
