@@ -389,10 +389,11 @@
       const has = on ? !!(state.theme.assistant.faces || {}).base : !!((state.theme.cast || {})[id] && state.theme.cast[id].faces.base);
       row.append(btn(D.castName(state.theme, id) + (has ? '' : ' (그림 없음)'), on ? 'on' : '', () => { D.castSwitch(state.theme, id); commit(); D.renderAll(); render(); }));
     }
-    who.body.append(row, btn('캐릭터 zip 넣기 (이름 · 말투 · 표정 6칸이 한 번에 세팅돼요. 여러 개도 가능)', '', async () => {
-      const res = await window.diary.importCastZip();
+    // 캐릭터 묶음 넣기: zip 그대로, 또는 zip 을 풀어 둔 폴더로 (pick = 고르는 창을 띄워 결과를 돌려주는 함수)
+    const importCast = async (pick) => {
+      const res = await pick();
       const ok = res.filter((r) => !r.error && r.count);
-      if (!ok.length) { if (res.length) D.toast(res[0].error || 'zip 안에서 그림(png)을 못 찾았어요.', 6000); return; }
+      if (!ok.length) { if (res.length) D.toast(res[0].error || '그림(png)을 못 찾았어요.', 6000); return; }
       let last = null;
       // 뿌옇게 저장된 묶음(로열판의 일부. 감마 차이)은 원래 색으로 맞춰 다시 저장. 뿌연지는 묶음 이름이 아니라 그림을 보고 정함 (r.washed)
       const fixGamma = async (url) => {
@@ -413,7 +414,10 @@
       commit(); D.renderAll(); render();
       const skipped = res.length - ok.length; // 컷인 묶음처럼 캐릭터 그림으로 못 쓰는 zip
       D.toast(`${ok.map((r) => D.castFromLabel(r.label).name).join(', ')} 세팅 끝!${skipped ? ` (${skipped}개는 캐릭터 그림이 아니라서 건너뜀)` : ''}`, skipped ? 7000 : 4000);
-    }));
+    };
+    who.body.append(row,
+      btn('캐릭터 zip 넣기 (이름 · 말투 · 표정 6칸이 한 번에 세팅돼요. 여러 개도 가능)', '', () => importCast(window.diary.importCastZip)),
+      btn('캐릭터 폴더 넣기 (zip 을 풀어 둔 폴더. 여러 캐릭터가 든 큰 폴더를 골라도 돼요)', '', () => importCast(window.diary.importCastFolder)));
     body.append(who.el);
     // 모드: 같은 캐릭터의 다른 모습 (그림 한 장씩). 파일 이름으로 자리를 찾음: look-glasses / look-joker / look-hurt / look-plain / look-think
     const lk = C.section('모드 (같은 캐릭터의 다른 모습)', true);

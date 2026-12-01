@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('diary', {
   open: (url) => ipcRenderer.invoke('open', url),
   pickAsset: (kind) => ipcRenderer.invoke('asset:pick', kind),
   importCastZip: () => ipcRenderer.invoke('cast:importZip'),
+  importCastFolder: () => ipcRenderer.invoke('cast:importFolder'),
   readAsset: (id) => ipcRenderer.invoke('asset:read', id),
   writeAsset: (name, b64) => ipcRenderer.invoke('asset:write', name, b64),
   onData: on('data'),

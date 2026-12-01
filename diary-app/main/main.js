@@ -1299,12 +1299,12 @@ function registerIpc() {
     if (r.canceled) return [];
     return r.filePaths.map((p) => ({ ...saveAsset(fs.readFileSync(p), path.basename(p)), kind }));
   });
-  // 캐릭터 zip 하나로 표정 그림 6칸 채우기
-  ipcMain.handle('cast:importZip', async () => {
-    const { readZip, pickFaces, mouthFor, labelFromFile } = require('./zip');
+  // 캐릭터 묶음(zip 하나, 또는 zip 을 풀어 둔 폴더) 하나로 표정 그림 6칸 채우기. z = { entries: [{ name }], read(entry) }
+  const castUnit = (z, label) => {
+    const { pickFaces, mouthFor } = require('./zip');
     const { findPatch, pastePatch, darkPoint, WASHED } = require('./patch');
     // '말하기' 그림 만들기: 기본 표정에 벌린 입 조각만 덧붙임 → 말할 때 입만 움직임. 조각이 없거나 자리를 못 찾으면 null (말하기 칸을 비워 둠)
-    const talkFace = (z, baseEntry) => {
+    const talkFace = (baseEntry) => {
       const m = mouthFor(z.entries, baseEntry);
       if (!m) return null;
       const bmp = (e) => { const img = nativeImage.createFromBuffer(z.read(e)); const { width, height } = img.getSize(); return { px: img.toBitmap(), w: width, h: height }; };
@@ -1315,24 +1315,39 @@ function registerIpc() {
       const out = pastePatch(base.px, base.w, open.px, open.w, open.h, at.x, at.y);
       return nativeImage.createFromBitmap(out, { width: base.w, height: base.h }).toPNG();
     };
+    try {
+      const pngs = z.entries.filter((e) => /\.png$/i.test(e.name));
+      if (pngs.length && pngs.every((e) => /(^|\/)cutin/i.test(e.name))) throw new Error('대화 컷인 그림이라 캐릭터 그림으로 쓸 수 없어요. 모드 그림(look-….png)을 써 주세요.');
+      const picked = pickFaces(z.entries);
+      const faces = {};
+      for (const [mood, e] of Object.entries(picked)) { const a = saveAsset(z.read(e), path.basename(e.name)); faces[mood] = { url: a.url, name: a.name }; }
+      if (!faces.talk && picked.base) {
+        const png = (() => { try { return talkFace(picked.base); } catch (err) { console.error('[talk face]', err); return null; } })();
+        if (png) { const a = saveAsset(png, path.basename(picked.base.name).replace(/\.png$/i, '') + '_talk.png'); faces.talk = { url: a.url, name: a.name }; }
+      }
+      // 뿌옇게 저장된 묶음인지: 기본 표정 그림에 검은 데가 없으면 그렇다 (화면 쪽에서 색을 맞춰 다시 저장함)
+      const washed = (() => { try { const img = nativeImage.createFromBuffer(z.read(picked.base)); const { width, height } = img.getSize(); return darkPoint(img.toBitmap(), width, height) > WASHED; } catch { return false; } })();
+      return { label, faces, count: Object.keys(faces).length, washed };
+    } catch (err) { return { label, error: String(err.message || err) }; }
+  };
+  ipcMain.handle('cast:importZip', async () => {
+    const { readZip, labelFromFile } = require('./zip');
     const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: '캐릭터 zip', extensions: ['zip'] }] });
     if (r.canceled) return [];
+    return r.filePaths.map((file) => {
+      try { return castUnit(readZip(fs.readFileSync(file)), labelFromFile(path.basename(file))); } catch (err) { return { label: path.basename(file), error: String(err.message || err) }; }
+    });
+  });
+  // zip 을 풀어 둔 폴더로 넣기: 캐릭터 폴더 하나를 골라도 되고, 여러 캐릭터 폴더가 든 큰 폴더를 골라도 됨 (초상화가 아닌 폴더는 건너뜀)
+  ipcMain.handle('cast:importFolder', async () => {
+    const { folderUnits } = require('./zip');
+    const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'multiSelections'], title: '캐릭터 그림이 든 폴더' });
+    if (r.canceled) return [];
     const out = [];
-    for (const file of r.filePaths) {
-      try {
-        const z = readZip(fs.readFileSync(file));
-        if (z.entries.filter((e) => /\.png$/i.test(e.name)).every((e) => /(^|\/)cutin/i.test(e.name))) throw new Error('이 zip은 대화 컷인 그림이라 캐릭터 그림으로 쓸 수 없어요. 모드 그림(look-….png)을 써 주세요.');
-        const picked = pickFaces(z.entries);
-        const faces = {};
-        for (const [mood, e] of Object.entries(picked)) { const a = saveAsset(z.read(e), path.basename(e.name)); faces[mood] = { url: a.url, name: a.name }; }
-        if (!faces.talk && picked.base) {
-          const png = (() => { try { return talkFace(z, picked.base); } catch (err) { console.error('[talk face]', err); return null; } })();
-          if (png) { const a = saveAsset(png, path.basename(picked.base.name).replace(/\.png$/i, '') + '_talk.png'); faces.talk = { url: a.url, name: a.name }; }
-        }
-        // 뿌옇게 저장된 묶음인지: 기본 표정 그림에 검은 데가 없으면 그렇다 (화면 쪽에서 색을 맞춰 다시 저장함)
-        const washed = (() => { try { const img = nativeImage.createFromBuffer(z.read(picked.base)); const { width, height } = img.getSize(); return darkPoint(img.toBitmap(), width, height) > WASHED; } catch { return false; } })();
-        out.push({ label: labelFromFile(path.basename(file)), faces, count: Object.keys(faces).length, washed });
-      } catch (err) { out.push({ label: path.basename(file), error: String(err.message || err) }); }
+    for (const dir of r.filePaths) {
+      const units = folderUnits(dir);
+      if (!units.length) out.push({ label: path.basename(dir), error: '이 폴더에서 캐릭터 초상화(b…_000_00.png 같은 이름의 그림)를 못 찾았어요.' });
+      for (const u of units) out.push(castUnit(u, u.label));
     }
     return out;
   });

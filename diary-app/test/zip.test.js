@@ -1,6 +1,9 @@
 // 캐릭터 zip: 표정 고르기(말하기에 엉뚱한 표정을 넣지 않음) · 입 조각 찾기 · 조각 맞춰 붙이기
 const assert = require('assert');
-const { pickFaces, mouthFor } = require('../main/zip');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { pickFaces, mouthFor, folderUnits } = require('../main/zip');
 const { findPatch, pastePatch, darkPoint, WASHED } = require('../main/patch');
 
 // --- 표정 고르기 ---
@@ -35,6 +38,33 @@ const names = (list) => list.map((name) => ({ name }));
 }
 // 이름이 Talking 인 폴더가 있으면 그건 말하기로 씀
 assert.strictEqual(pickFaces(names(['c/Normal/a.png', 'c/Talking/b.png'])).talk.name, 'c/Talking/b.png');
+
+// --- 풀어 둔 폴더에서 캐릭터 찾기 ---
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cast-'));
+  const put = (...parts) => { const f = path.join(root, ...parts); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, parts[parts.length - 1]); };
+  // 로열판 동료: 큰 폴더 > 묶음 폴더 > 캐릭터 폴더 > 그림
+  for (const n of ['b004_000_01.png', 'b004_000_01_m1.png', 'b004_001_01.png', 'b004_000_02.png', 'b004_100_00.png']) put('P4 - Persona 5 Royal - Party - Ann Takamaki', 'Ann', n);
+  // 한 폴더에 다른 번호의 그림이 몇 장 섞인 묶음 (가장 많은 번호만 그 캐릭터)
+  for (const n of ['b009_000_01.png', 'b009_001_01.png', 'b009_002_01.png', 'b010_000_00.png']) put('P4 - Persona 5 Royal - Party - Goro Akechi', 'Akechi', n);
+  // 예전 묶음: 표정마다 폴더
+  put('PS3 - Persona 5 - Bust-Ups - Tae Takemi', 'Tae Takemi', '0 Normal', 'b108_000_00.png'); put('PS3 - Persona 5 - Bust-Ups - Tae Takemi', 'Tae Takemi', '1 Smiling', 'b108_001_00.png');
+  // 초상화가 아닌 것들: 컷인 폴더 · 낱장 그림 · 숨김 파일
+  put('P4 - Persona 5 Royal - Conversation Cut-Ins (Party) - Ren Amamiya', 'cutinmain_0_00_00.000-0.png'); put('Skill _ Item Icons.png'); put('.DS_Store');
+  const units = folderUnits(root);
+  assert.deepStrictEqual(units.map((u) => u.label).sort(), ['Ann Takamaki', 'Goro Akechi', 'Tae Takemi']);
+  const by = Object.fromEntries(units.map((u) => [u.label, u]));
+  assert.deepStrictEqual(by['Ann Takamaki'].entries.map((e) => e.name).sort(), ['Ann/b004_000_01.png', 'Ann/b004_000_01_m1.png', 'Ann/b004_000_02.png', 'Ann/b004_001_01.png', 'Ann/b004_100_00.png']);
+  assert.strictEqual(by['Ann Takamaki'].read(by['Ann Takamaki'].entries.find((e) => e.name === 'Ann/b004_001_01.png')).toString(), 'b004_001_01.png', '그림을 실제 자리에서 읽음');
+  assert.deepStrictEqual(by['Goro Akechi'].entries.map((e) => e.name).sort(), ['b009_000_01.png', 'b009_001_01.png', 'b009_002_01.png'], '다른 번호(b010)는 빠짐');
+  const tk = pickFaces(by['Tae Takemi'].entries);
+  assert.deepStrictEqual([tk.base.name, tk.smile.name], ['Tae Takemi/0 Normal/b108_000_00.png', 'Tae Takemi/1 Smiling/b108_001_00.png'], '표정 폴더 이름이 그대로 넘어감');
+  // 캐릭터 폴더 하나만 골라도 됨 (이름은 고른 폴더에서)
+  assert.deepStrictEqual(folderUnits(path.join(root, 'P4 - Persona 5 Royal - Party - Ann Takamaki')).map((u) => u.label), ['Ann Takamaki']);
+  assert.deepStrictEqual(folderUnits(path.join(root, 'P4 - Persona 5 Royal - Conversation Cut-Ins (Party) - Ren Amamiya')), []);
+  assert.deepStrictEqual(folderUnits(path.join(root, '없는 폴더')), []);
+  fs.rmSync(root, { recursive: true, force: true });
+}
 
 // --- 조각 맞추기 ---
 // 무늬가 있는 40×30 그림. 한가운데쯤의 12×8 조각을 떼어 색을 조금 흐트린 것(압축 흔적)이 제자리를 찾는지

@@ -1,5 +1,7 @@
 // 아주 작은 zip 읽기 (외부 모듈 없이): 파일 목록과 내용만. 저장(0)·deflate(8) 방식 지원.
 const zlib = require('zlib');
+const fs = require('fs');
+const path = require('path');
 
 function readZip(buf) {
   let eocd = -1;
@@ -88,4 +90,53 @@ function mouthFor(entries, baseEntry) {
   return closed && open ? { closed, open } : null;
 }
 
-module.exports = { readZip, pickFaces, mouthFor, labelFromFile };
+// ---------- zip 을 풀어 둔 폴더 ----------
+// 고른 폴더 안에서 캐릭터 초상화 묶음을 찾아 [{ label, entries, read }] 로 돌려줌 (zip 하나와 같은 모양).
+// 초상화 그림은 이름이 'b캐릭터번호_표정_옷.png'. 한 폴더 안의 그림이 모두 같은 캐릭터 번호면 그 폴더가 한 캐릭터이고,
+// 여러 캐릭터가 섞여 있으면(여러 묶음을 모아 둔 큰 폴더) 하위 폴더별로 다시 나눔. 그런 이름의 그림이 없는 폴더(컷인 · 아이콘 등)는 건너뜀
+const BUST = /(^|\/)b(\d{3})_\d{3}_\d{2}\.png$/i;
+function folderUnits(root, { maxFiles = 20000, maxDepth = 6 } = {}) {
+  const files = []; // 고른 폴더 기준의 경로 ('/' 로 이음)
+  const walk = (dir, rel, depth) => {
+    if (depth > maxDepth || files.length >= maxFiles) return;
+    let list = [];
+    try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const d of list.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (d.name.startsWith('.') || d.name === '__MACOSX') continue;
+      const full = path.join(dir, d.name), r = rel ? `${rel}/${d.name}` : d.name;
+      let isDir = d.isDirectory();
+      if (d.isSymbolicLink()) { try { isDir = fs.statSync(full).isDirectory(); } catch { continue; } }
+      if (isDir) walk(full, r, depth + 1);
+      else if (/\.png$/i.test(d.name) && files.length < maxFiles) files.push(r);
+    }
+  };
+  walk(root, '', 0);
+  const unit = (prefix, list, name) => {
+    const cut = prefix ? prefix.length + 1 : 0;
+    return { label: labelFromFile(name), entries: list.map((f) => ({ name: f.slice(cut), full: f })), read: (e) => fs.readFileSync(path.join(root, ...e.full.split('/'))) };
+  };
+  const codesOf = (list) => { const n = new Map(); for (const f of list) { const m = f.match(BUST); if (m) n.set(m[2], (n.get(m[2]) || 0) + 1); } return n; };
+  const split = (prefix, list, name) => {
+    const codes = codesOf(list);
+    if (!codes.size) return [];
+    if (codes.size === 1) return [unit(prefix, list, name)];
+    // 여러 캐릭터 번호가 섞임: 하위 폴더별로 다시 나누고, 이 폴더에 바로 놓인 그림들은 그중 가장 많은 번호의 것만 한 캐릭터로 봄
+    // (한 캐릭터 폴더에 다른 모습이 다른 번호로 몇 장 같이 든 묶음이 있음)
+    const groups = new Map(), direct = [];
+    for (const f of list) {
+      const rest = f.slice(prefix ? prefix.length + 1 : 0), cutAt = rest.indexOf('/');
+      if (cutAt < 0) { direct.push(f); continue; }
+      const sub = rest.slice(0, cutAt);
+      if (!groups.has(sub)) groups.set(sub, []);
+      groups.get(sub).push(f);
+    }
+    const only = groups.size === 1 && !direct.length; // 폴더 하나만 들어 있으면 이름은 바깥 폴더 것을 그대로 씀 (묶음 이름이 더 자세함)
+    const out = [...groups].flatMap(([sub, fl]) => split(prefix ? `${prefix}/${sub}` : sub, fl, only ? name : sub));
+    const mine = [...codesOf(direct)].sort((a, b) => b[1] - a[1])[0];
+    if (mine) out.push(unit(prefix, direct.filter((f) => new RegExp(`(^|/)b${mine[0]}_`, 'i').test(f)), name));
+    return out;
+  };
+  return split('', files, path.basename(root));
+}
+
+module.exports = { readZip, pickFaces, mouthFor, labelFromFile, folderUnits };
