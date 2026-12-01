@@ -50,8 +50,22 @@ function fillPrintout() {
   $('#printout').innerHTML = $('.lock') ? '' : printoutHtml(clinicDays(), clinicSince());
 }
 
-// 진료용 요약 화면이 떠 있으면 보던 자리를 지킨 채 다시 그린다 (그 화면에서 선이나 묶음을 껐을 때)
+// 요약을 그림으로 만들어 그 화면을 띄운다. 이미 떠 있으면(넣을 것을 바꿨을 때) 보던 자리를 지킨다.
+async function drawPicture() {
+  const y = $('#sheet .sumimg') ? sheet.scrollTop : 0;
+  try {
+    const made = await summaryPicture(clinicDays(), clinicSince());
+    picture = made.blob;
+    if (pictureUrl) URL.revokeObjectURL(pictureUrl);
+    pictureUrl = URL.createObjectURL(picture);
+    openPicture(pictureUrl, made.keys, made.choices);
+    sheet.scrollTop = y;
+  } catch (e) { toast(`${T('요약을 만들지 못했어요')} (${VERSION}: ${e.message})`); }
+}
+
+// 진료용 요약 화면이 떠 있으면 보던 자리를 지킨 채 다시 그린다 (그 화면에서 선이나 묶음을 껐을 때). 요약 그림이 떠 있으면 그림을 다시 만든다.
 function redrawSummary() {
+  if ($('#sheet .sumimg')) { drawPicture(); return; }
   if (!$('#sheet .show')) return;
   const y = sheet.scrollTop;
   openSummary(clinicDays(), clinicSince());
@@ -249,14 +263,7 @@ const actions = {
   // 진료용 요약을 폰 화면에 띄운다 (의사에게 폰으로 보여 줄 때)
   showSummary: () => openSummary(clinicDays(), clinicSince()),
   // 요약을 그림 한 장으로 만들어 보여 준다 (아이폰 홈 화면 앱에서는 인쇄 화면이 안 떠서, 그림으로 저장·공유·인쇄하게 한다)
-  pictureSummary: async () => {
-    try {
-      picture = await summaryPicture(clinicDays(), clinicSince());
-      if (pictureUrl) URL.revokeObjectURL(pictureUrl);
-      pictureUrl = URL.createObjectURL(picture);
-      openPicture(pictureUrl);
-    } catch (e) { toast(`${T('요약을 만들지 못했어요')} (${VERSION}: ${e.message})`); }
-  },
+  pictureSummary: () => drawPicture(),
   pictureShare: () => { if (picture) giveFile(`tidemark-${today()}.png`, picture, 'image/png'); },
   // 종이용 한 장을 채우고 인쇄 화면을 연다. 채우다가 문제가 생기면 아무 일도 안 일어난 것처럼 보이지 않게 무엇이 문제인지 알린다.
   printSummary: () => {

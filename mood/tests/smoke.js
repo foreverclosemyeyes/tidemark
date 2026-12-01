@@ -445,8 +445,8 @@ function seed() {
   });
   await page.reload(); await page.waitForSelector('h1');
   await page.click('[data-tab=trend]'); await page.click('[data-act=mode][data-mode=year]');
-  check('년 보기: 한 칸이 한 주이고 선과 띠가 한 장에 그려짐', (await page.$$('.flow svg.flow-chart path')).length >= 2 && (await page.$$('.flow .yrow')).length >= 4 && (await page.$eval('.flow svg.flow-strip', (el) => Number(el.dataset.n))) === 52);
-  check('약은 안 먹은 주만 이름을 단 한 줄에 ×로', (await page.$$eval('.flow svg.flow-miss path', (els) => (els[0].getAttribute('d').match(/M/g) || []).length)) >= 5 && (await text('.flow .yrow >> nth=-1')).includes('약 안 먹은 날') && (await text('.flowkeys')).includes('약 안 먹은 날') && !(await text('.flow')).includes('브린텔릭스'));
+  check('년 보기: 한 칸이 한 주이고 선과 띠가 한 장에 그려짐', (await page.$$('.flow svg.flow-chart path')).length >= 2 && (await page.$$('.flow .yrow')).length >= 3 && (await page.$eval('.flow svg.flow-strip', (el) => Number(el.dataset.n))) === 52);
+  check('약은 그림에 그리지 않음 (안 먹은 날 줄도 없음)', !(await text('.flow')).includes('약 안 먹은 날') && !(await text('.flowkeys')).includes('약 안 먹은 날') && !(await text('.flow')).includes('브린텔릭스'));
   check('년 보기에서 미래로는 못 넘김', await page.isDisabled('[data-act=shift][data-step="1"]'));
   await page.click('[data-act=shift][data-step="-1"]');
   check('이전으로 넘기면 석 달 앞의 한 해가 나오고 다시 앞으로 올 수 있음', !(await page.isDisabled('[data-act=shift][data-step="1"]')));
@@ -517,6 +517,14 @@ function seed() {
   await page.click('#sheet [data-act=pictureSummary]'); await page.waitForSelector('#sheet img.sumimg');
   const pic = await page.$eval('#sheet img.sumimg', (img) => img.decode().then(() => [img.naturalWidth, img.naturalHeight]));
   check('요약을 그림으로 만들면 한 장의 그림이 뜨고 저장·공유 단추가 있음', pic[0] === 1520 && pic[1] > 600 && !!(await page.$('#sheet [data-act=pictureShare]')), pic.join('x'));
+  // 그림에 넣을 것을 그 자리에서 고른다: 딱지를 누르면 빠지고 그림이 다시 만들어진다
+  const firstSrc = await page.getAttribute('#sheet img.sumimg', 'src');
+  await page.click('#sheet .pickkeys [data-act=sumToggle][data-k=flags]');
+  await page.waitForFunction((old) => { const img = document.querySelector('#sheet img.sumimg'); return img && img.src !== old; }, firstSrc);
+  const pic2 = await page.$eval('#sheet img.sumimg', (img) => img.decode().then(() => img.naturalHeight));
+  check('그림 화면에서 묶음을 빼면 그림이 다시 만들어지고 짧아짐', pic2 < pic[1] && (await page.getAttribute('#sheet .pickkeys [data-k=flags]', 'aria-pressed')) === 'false' && (await store()).settings.sumOff.join() === 'flags');
+  await page.click('#sheet .pickkeys [data-act=sumToggle][data-k=flags]');
+  await page.waitForFunction(() => document.querySelector('#sheet .pickkeys [data-k=flags]').getAttribute('aria-pressed') === 'true');
   await page.click('#sheet [data-act=close]'); await page.waitForTimeout(350);
   // 인쇄용 한 장: 종이 크기에 맞춘 배치가 따로 채워지고, 화면에서는 안 보인다
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
@@ -532,8 +540,9 @@ function seed() {
   await put({ version: 3, entries: Object.fromEntries([day(6, 8), day(5, 4, '회사에서 발표를 망쳤다. 그래서 하루 종일 누워 있었음'), day(4, 7), day(3, 6, '조금 피곤'), day(2, 8, '좋은 소식을 들음'), day(1, 3), day(0, 7)]), meds: [], taken: {}, settings: { hintClosed: true } });
   await page.click('[data-tab=clinic]');
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  check('기분이 뚝 떨어지거나 오른 날의 메모만 그래프에 번호로 찍히고, 그 풀이가 그림 아래에 적힘', (await page.$$('#printout .flow-note')).length === 2 && (await page.textContent('#printout .flow-note text')) === '1' && (await page.textContent('#printout .po-notes')).includes('회사에서 발표를 망쳤다')
-    && (await page.textContent('#printout .po-notes')).includes('좋은 소식을 들음') && !(await page.textContent('#printout .po-notes')).includes('조금 피곤'));
+  const noted = await page.$$eval('#printout .flow-note', (els) => els.map((e) => e.textContent));
+  check('기분이 뚝 떨어지거나 오른 날의 메모만 그래프 아래 빈 자리에 적힘', noted.length === 2 && noted.includes('회사에서 발표를 망쳤다') && noted.includes('좋은 소식을 들음')
+    && await page.$eval('#printout svg.flow-chart', (el) => [...el.querySelectorAll('.flow-note')].every((t) => Number(t.getAttribute('y')) > 196)));
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await page.click('[data-tab=today]');
 

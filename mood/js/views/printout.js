@@ -17,7 +17,7 @@ const DAILY = 10;   // 이 날 수까지는 날마다 날짜를 적고, 넘으�
 
 // 화면 · 종이 · 그림(picture.js)이 같이 쓰는 내용. days: 오늘까지 며칠을 담을지. since: "지난 진료부터"로 뽑을 때 그 진료일 (아니면 ''). width·scale: 그림 너비와 글자 크기 배수.
 // 돌려주는 것: { period(기간 글), figure(sheetHtml의 결과), talk(말하고 싶은 것들. 숨겼으면 빈 목록), blocks: [[열쇠, 제목, 줄들]] (줄은 [왼쪽, 오른쪽] 또는 [날짜, 글, 'note']),
-//   hidden: [[열쇠, 제목]] (내용은 있는데 사용자가 숨긴 묶음) }
+//   hidden: [[열쇠, 제목]] (내용은 있는데 사용자가 숨긴 묶음), choices: [[열쇠, 제목, 켜져 있는지]] (내용이 있는 묶음 전부) }
 // 묶음은 요약 화면에서 하나씩 숨길 수 있고(settings.sumOff), 숨긴 것은 종이에도 안 나온다 (요약에서도 끄고 싶은 것을 쉽게 끄게 해 달라고 함, 2026-11-30).
 export function summaryParts(days, since, width, scale) {
   const s = summary(days), r = summaryRows(s);
@@ -43,10 +43,9 @@ export function summaryParts(days, since, width, scale) {
     talk: off.includes('talk') ? [] : talk,
     blocks: all.filter(([k]) => !off.includes(k)),
     hidden: [...(talk.length ? [['talk', T('진료 때 말하고 싶은 것')]] : []), ...all.map(([k, title]) => [k, title])].filter(([k]) => off.includes(k)),
+    choices: [...(talk.length ? [['talk', T('진료 때 말하고 싶은 것')]] : []), ...all.map(([k, title]) => [k, title])].map(([k, title]) => [k, title, !off.includes(k)]),
   };
 }
-// 그림에 찍힌 번호의 풀이: [[번호, 날짜, 글]]
-const noteRows = (figure) => figure.notes.map((x) => [x.n, shortDate(x.date), esc(x.text)]);
 export const footText = () => `${T('본인이 휴대폰에 날마다 직접 적은 기록이에요 · 위아래로 같은 자리가 같은 날 · 증상은 높이 솟을수록 심했던 날')} · ${F('증상은 {0}~{1} 다섯 단계로 적은 것', LEVELS[0], LEVELS[4])}. ${DISCLAIMER}`;
 
 // 종이·PDF용: 가로 A4에 왼쪽 그림, 오른쪽 글
@@ -58,8 +57,7 @@ export function printoutHtml(days, since) {
     <header class="po-head"><div><h1>${T('진료용 요약')}</h1><p>${p.period}</p></div>
       <div class="po-brand">Tidemark<small>${longDate(today())}</small></div></header>
     <div class="po-main">
-      <div class="po-figs"><div class="flowkeys">${p.figure.keys}</div>${p.figure.body}
-        ${p.figure.notes.length ? `<div class="po-notes">${noteRows(p.figure).map(([n, d, t]) => `<div><b>${n}</b><small>${d}</small>${t}</div>`).join('')}</div>` : ''}</div>
+      <div class="po-figs"><div class="flowkeys">${p.figure.keys}</div>${p.figure.body}</div>
       <div class="po-side">
         ${p.talk.length ? `<section class="po-talk"><h3>${T('진료 때 말하고 싶은 것')}</h3><ol>${p.talk.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>` : ''}
         ${p.blocks.map(block).join('')}
@@ -85,7 +83,6 @@ export function openSummary(days, since) {
     <p class="secnote top-note">${p.period}</p>
     ${p.talk.length ? `<div class="sec">${T('진료 때 말하고 싶은 것')}${hide('talk')}</div><section class="card list">${p.talk.map((x, i) => `<div class="li say"><b>${i + 1}.</b> ${esc(x)}</div>`).join('')}</section>` : ''}
     ${p.figure.body ? `<div class="flowkeys">${p.figure.keys}</div><section class="card flow">${p.figure.body}</section>` : ''}
-    ${p.figure.notes.length ? `<section class="card list notekeys">${noteRows(p.figure).map(([n, d, t]) => `<div class="li"><b>${n}</b><span class="lk">${t}</span><span class="lv">${d}</span></div>`).join('')}</section>` : ''}
     ${p.blocks.map(block).join('')}
     ${p.hidden.length ? `<div class="sec">${T('숨긴 것 (누르면 다시 보여요)')}</div><div class="flowkeys">${p.hidden.map(([k, title]) => `<button type="button" data-act="sumToggle" data-k="${k}" aria-pressed="false">${title}</button>`).join('')}</div>` : ''}
     <p class="foot">${footText()}</p>

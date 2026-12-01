@@ -4,7 +4,6 @@
 import { longDate, today } from '../dates.js';
 import { sheet, showSheet } from '../dom.js';
 import { T } from '../i18n.js';
-import { shortDate } from './clinic.js';
 import { footText, summaryParts } from './printout.js';
 
 const W = 760, PAD = 44, INNER = W - PAD * 2, RATIO = 2;   // 그림 너비(점), 가장자리 여백, 안쪽 너비, 선명하게 그리려는 배수
@@ -26,7 +25,7 @@ function svgImage(el) {
   });
 }
 
-// 요약을 그린 캔버스를 PNG로 돌려준다
+// 요약을 그려서 돌려준다: { blob(PNG), keys(그림의 선·줄 딱지), choices(글 묶음들: [[열쇠, 제목, 켜져 있는지]]) }
 export async function summaryPicture(days, since) {
   const p = summaryParts(days, since, INNER, 1);
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
@@ -92,14 +91,6 @@ export async function summaryPicture(days, since) {
     pics.push(svgImage(node).then((img) => () => ctx.drawImage(img, PAD, at, INNER, h)));
     y += h + 4;
   }
-  // 그림에 찍힌 번호의 풀이
-  p.figure.notes.forEach((x) => {
-    const at = y;
-    ops.push(() => { ctx.strokeStyle = PAPER['--muted']; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(PAD + 7, at + 8, 6.5, 0, Math.PI * 2); ctx.stroke(); });
-    y += 2; text(String(x.n), PAD + 7, 9, '--text', { weight: 600, align: 'center' }); y -= 1; text(shortDate(x.date), PAD + 22, 10, '--muted'); text(x.text, PAD + 60, 11, '--text'); y += 17;
-  });
-  y += 12;
-
   // 글 묶음: 제목, 가는 줄, 줄들
   p.blocks.forEach(([, title, rows]) => {
     text(title, PAD, 10, '--muted', { weight: 700 }); y += 17; rule('--line'); y += 5;
@@ -131,17 +122,22 @@ export async function summaryPicture(days, since) {
   ctx.fillStyle = PAPER['--bg']; ctx.fillRect(0, 0, W, y);
   ctx.textBaseline = 'alphabetic';
   [...ops, ...drawPics].forEach((draw) => draw());
-  return new Promise((done) => canvas.toBlob(done, 'image/png'));
+  const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'));
+  return { blob, keys: p.figure.keys, choices: p.choices };
 }
 
 // 만든 그림을 보여 주는 화면. 그림을 길게 눌러도 저장·공유·인쇄가 된다 (아이폰이 그림에 주는 메뉴).
-export function openPicture(url) {
+// 그림 위에서 넣을 것을 고른다: 딱지를 누르면 그 선·줄·묶음이 빠지거나 들어가고 그림이 다시 만들어진다 (인쇄할 내용을 직접 고르고 싶다고 함, 2026-12-01).
+// 요약 화면과 같은 설정이다 (settings.flowOff, settings.sumOff).
+export function openPicture(url, keys, choices) {
   sheet.innerHTML = `<div class="sheet-in">
     <div class="sheet-top">
       <button class="txt" data-act="close">${T('닫기')}</button>
       <div class="st"><b>${T('요약 그림')}</b></div>
       <span class="txt"></span>
     </div>
+    <div class="sec">${T('넣을 것 (눌러서 빼거나 넣어요)')}</div>
+    <div class="flowkeys pickkeys">${keys}${choices.map(([k, title, on]) => `<button type="button" data-act="sumToggle" data-k="${k}" aria-pressed="${on}">${title}</button>`).join('')}</div>
     <button class="btn" data-act="pictureShare" style="margin-bottom:10px">${T('저장 · 공유 · 인쇄')}</button>
     <p class="secnote">${T('누르면 뜨는 화면에서 “이미지 저장”이나 “프린트”를 고르세요. 아래 그림을 길게 눌러도 돼요.')}</p>
     <img class="sumimg" src="${url}" alt="${T('진료용 요약')}">
