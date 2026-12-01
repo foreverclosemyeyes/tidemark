@@ -1302,7 +1302,7 @@ function registerIpc() {
   // 캐릭터 zip 하나로 표정 그림 6칸 채우기
   ipcMain.handle('cast:importZip', async () => {
     const { readZip, pickFaces, mouthFor, labelFromFile } = require('./zip');
-    const { findPatch, pastePatch } = require('./patch');
+    const { findPatch, pastePatch, darkPoint, WASHED } = require('./patch');
     // '말하기' 그림 만들기: 기본 표정에 벌린 입 조각만 덧붙임 → 말할 때 입만 움직임. 조각이 없거나 자리를 못 찾으면 null (말하기 칸을 비워 둠)
     const talkFace = (z, baseEntry) => {
       const m = mouthFor(z.entries, baseEntry);
@@ -1329,7 +1329,9 @@ function registerIpc() {
           const png = (() => { try { return talkFace(z, picked.base); } catch (err) { console.error('[talk face]', err); return null; } })();
           if (png) { const a = saveAsset(png, path.basename(picked.base.name).replace(/\.png$/i, '') + '_talk.png'); faces.talk = { url: a.url, name: a.name }; }
         }
-        out.push({ label: labelFromFile(path.basename(file)), faces, count: Object.keys(faces).length, royal: /royal/i.test(path.basename(file)) });
+        // 뿌옇게 저장된 묶음인지: 기본 표정 그림에 검은 데가 없으면 그렇다 (화면 쪽에서 색을 맞춰 다시 저장함)
+        const washed = (() => { try { const img = nativeImage.createFromBuffer(z.read(picked.base)); const { width, height } = img.getSize(); return darkPoint(img.toBitmap(), width, height) > WASHED; } catch { return false; } })();
+        out.push({ label: labelFromFile(path.basename(file)), faces, count: Object.keys(faces).length, washed });
       } catch (err) { out.push({ label: path.basename(file), error: String(err.message || err) }); }
     }
     return out;

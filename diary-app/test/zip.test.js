@@ -1,7 +1,7 @@
 // 캐릭터 zip: 표정 고르기(말하기에 엉뚱한 표정을 넣지 않음) · 입 조각 찾기 · 조각 맞춰 붙이기
 const assert = require('assert');
 const { pickFaces, mouthFor } = require('../main/zip');
-const { findPatch, pastePatch } = require('../main/patch');
+const { findPatch, pastePatch, darkPoint, WASHED } = require('../main/patch');
 
 // --- 표정 고르기 ---
 const names = (list) => list.map((name) => ({ name }));
@@ -18,6 +18,20 @@ const names = (list) => list.map((name) => ({ name }));
   assert.deepStrictEqual([m.closed.name, m.open.name], ['Tae Takemi/0 Normal/b108_000_00_m1.png', 'Tae Takemi/0 Normal/b108_000_00_m3.png']);
   assert.strictEqual(mouthFor(entries, f.smile), null, '입 조각이 없는 표정');
   assert.strictEqual(mouthFor(names(['a/x.png', 'a/x_m1.png', 'a/x_m2.png']), { name: 'a/x.png' }).open.name, 'a/x_m2.png', '벌린 입(m3)이 없으면 조금 벌린 입');
+}
+// 로열판 동료 묶음: 폴더 없이 '캐릭터_표정_옷.png'. 옷이 여러 벌(01~)이면 가장 작은 번호의 옷으로, 100 번대(괴도 옷)는 쓰지 않음
+{
+  const list = [];
+  for (const code of [0, 1, 2, 3, 4, 5, 9]) for (const o of [1, 2, 3]) list.push(`Yusuke/b005_00${code}_0${o}.png`, `Yusuke/b005_00${code}_0${o}_m1.png`, `Yusuke/b005_00${code}_0${o}_m3.png`);
+  list.push('Yusuke/b005_100_00.png', 'Yusuke/b005_101_00.png');
+  const f = pickFaces(names(list));
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e.name.slice(7)])),
+    { base: 'b005_000_01.png', smile: 'b005_001_01.png', serious: 'b005_002_01.png', closed: 'b005_003_01.png', wink: 'b005_005_01.png' });
+  assert.strictEqual(mouthFor(names(list), f.base).open.name, 'Yusuke/b005_000_01_m3.png');
+  // 기본이 _00 인 예전 묶음은 그대로, 맞는 번호가 없는 칸은 비워 둠 (남는 그림을 아무 칸에나 넣지 않음)
+  const g = pickFaces(names(['M/b003_000_00.png', 'M/b003_001_00.png', 'M/b003_004_00.png', 'M/b003_000_01.png']));
+  assert.deepStrictEqual(Object.keys(g).sort(), ['base', 'smile']);
+  assert.strictEqual(g.base.name, 'M/b003_000_00.png');
 }
 // 이름이 Talking 인 폴더가 있으면 그건 말하기로 씀
 assert.strictEqual(pickFaces(names(['c/Normal/a.png', 'c/Talking/b.png'])).talk.name, 'c/Talking/b.png');
@@ -50,5 +64,13 @@ assert.strictEqual(findPatch(base, BW, BH, Buffer.alloc(50 * 40 * 4, 255), 50, 4
   assert.ok(Math.abs(mix[0] - (50 + b[0] * (1 - 128 / 255))) <= 1 && mix[3] === 255, JSON.stringify(mix));
   assert.deepStrictEqual(px(out, AT.x - 1, AT.y), px(base, AT.x - 1, AT.y));
   assert.deepStrictEqual(px(base, AT.x + 5, AT.y + 3).slice(3), [255], '원래 자료는 바뀌지 않음');
+}
+// 뿌연 그림 가려내기: 검은 선이 있는 보통 그림은 값이 낮고, 검정이 회색으로 뜬 그림은 높음. 투명한 곳은 세지 않음
+{
+  const img = (dark) => { const p = Buffer.alloc(100 * 4); for (let k = 0; k < 100; k++) { const v = k < 5 ? dark : 220; p[k * 4] = p[k * 4 + 1] = p[k * 4 + 2] = v; p[k * 4 + 3] = 255; } return p; };
+  assert.ok(darkPoint(img(8), 10, 10) <= WASHED && darkPoint(img(60), 10, 10) > WASHED);
+  const t = img(60); for (let k = 50; k < 100; k++) t.fill(0, k * 4, k * 4 + 4); // 투명한 검정 절반
+  assert.strictEqual(darkPoint(t, 10, 10), 60);
+  assert.strictEqual(darkPoint(Buffer.alloc(16), 2, 2), 0, '불투명한 점이 없는 그림');
 }
 console.log('✓ 캐릭터 zip (표정 고르기 · 입 조각 맞추기) 테스트 통과');

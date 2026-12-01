@@ -43,4 +43,16 @@ function pastePatch(base, bw, patch, pw, ph, x, y, premultiplied = true) {
   return out;
 }
 
-module.exports = { findPatch, pastePatch };
+// 그림에서 가장 어두운 쪽 1% 의 밝기 (0~255, 불투명한 점만). 초상화에는 검은 선이 늘 있어서 보통은 0 에 가깝다.
+// 이 값이 높으면(검은 선이 회색) 뿌옇게 저장된 그림이라 색을 맞춰 줘야 한다 (로열판의 일부 묶음이 그렇다. 묶음 이름만으로는 알 수 없음)
+function darkPoint(px, w, h) {
+  const hist = new Uint32Array(256); let n = 0;
+  for (let i = 0; i < w * h * 4; i += 4) if (px[i + 3] >= SOLID) { hist[Math.round((px[i] + px[i + 1] + px[i + 2]) / 3)]++; n++; }
+  if (!n) return 0;
+  let seen = 0;
+  for (let v = 0; v < 256; v++) { seen += hist[v]; if (seen >= n * 0.01) return v; }
+  return 255;
+}
+const WASHED = 32; // darkPoint 가 이보다 높으면 뿌연 그림
+
+module.exports = { findPatch, pastePatch, darkPoint, WASHED };

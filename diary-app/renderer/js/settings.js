@@ -393,7 +393,7 @@
       const ok = res.filter((r) => !r.error && r.count);
       if (!ok.length) { if (res.length) D.toast(res[0].error || 'zip 안에서 그림(png)을 못 찾았어요.', 6000); return; }
       let last = null;
-      // 로열판 zip 은 그림이 뿌옇게 저장돼 있어서(감마 차이) 원래 색으로 맞춰 다시 저장
+      // 뿌옇게 저장된 묶음(로열판의 일부. 감마 차이)은 원래 색으로 맞춰 다시 저장. 뿌연지는 묶음 이름이 아니라 그림을 보고 정함 (r.washed)
       const fixGamma = async (url) => {
         const b64 = await window.diary.readAsset(url.split('/').pop()); if (!b64) return url;
         const img = new Image(); await new Promise((ok2, no) => { img.onload = ok2; img.onerror = no; img.src = 'data:image/png;base64,' + b64; });
@@ -406,11 +406,12 @@
         const saved = await window.diary.writeAsset('fixed-' + url.split('/').pop().replace(/\.[a-z0-9]+$/i, '') + '.png', cv.toDataURL('image/png').split(',')[1]);
         return saved.url;
       };
-      for (const r of ok) if (r.royal) { const done = new Map(); for (const k of Object.keys(r.faces)) { const u = r.faces[k].url; if (!done.has(u)) done.set(u, await fixGamma(u).catch(() => u)); r.faces[k] = { ...r.faces[k], url: done.get(u) }; } }
+      for (const r of ok) if (r.washed) { const done = new Map(); for (const k of Object.keys(r.faces)) { const u = r.faces[k].url; if (!done.has(u)) done.set(u, await fixGamma(u).catch(() => u)); r.faces[k] = { ...r.faces[k], url: done.get(u) }; } }
       for (const r of ok) last = D.castApplyZip(state.theme, r.label, r.faces);
       D.castSwitch(state.theme, last.id);
       commit(); D.renderAll(); render();
-      D.toast(`${ok.map((r) => D.castFromLabel(r.label).name).join(', ')} 세팅 끝!`, 4000);
+      const skipped = res.length - ok.length; // 컷인 묶음처럼 캐릭터 그림으로 못 쓰는 zip
+      D.toast(`${ok.map((r) => D.castFromLabel(r.label).name).join(', ')} 세팅 끝!${skipped ? ` (${skipped}개는 캐릭터 그림이 아니라서 건너뜀)` : ''}`, skipped ? 7000 : 4000);
     }));
     body.append(who.el);
     // 모드: 같은 캐릭터의 다른 모습 (그림 한 장씩). 파일 이름으로 자리를 찾음: look-glasses / look-joker / look-hurt / look-plain / look-think

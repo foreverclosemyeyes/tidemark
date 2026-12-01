@@ -47,14 +47,17 @@ function pickFaces(entries) {
     const num = parseInt(folder, 10);
     return { e, folder, variant: /\((?![^)]*(eye|mouth))/.test(folder), num: Number.isFinite(num) ? num : 999 };
   }).sort((a, b) => (a.variant - b.variant) || (a.num - b.num) || a.e.name.localeCompare(b.e.name));
-  // 번호로 된 파일(b108_000_00.png …): 000 기본 / 001 웃음 / 002 짜증·진지 / 003 우울 / 004 놀람 / 006·008 홍조·반짝. 100 번대 이상이나 _01 은 옷이 다른 버전
-  const CODE = { base: [0], smile: [1, 11], serious: [2, 3], closed: [3, 5], wink: [6, 8, 11] };
+  // 번호로 된 파일(b108_000_00.png = 캐릭터_표정_옷): 000 기본 / 001 웃음 / 002 짜증·진지 / 003 우울·눈감음 / 004 놀람 / 005 찡그림 / 006·008 홍조·반짝.
+  // 표정 번호가 100 이상이면 다른 모습(괴도 옷 등). 옷 번호는 묶음에 있는 것 중 가장 작은 것을 기본 옷으로 봄
+  // (예전 묶음은 기본이 _00, 로열판 동료 묶음은 _01 ~ _07 로 옷이 여러 벌)
+  const CODE = { base: [0], smile: [1, 11], serious: [2, 3], closed: [3, 5], wink: [6, 8, 11, 5] };
   const flat = items.every((i) => !Object.values(MOOD_WORDS).some((res) => res.some((re) => re.test(i.folder))));
   for (const i of items) {
     const m = i.e.name.match(/_(\d{3})_(\d{2})\.png$/i);
-    i.code = m ? parseInt(m[1], 10) : null;
-    if (m && (i.code >= 100 || m[2] !== '00')) i.variant = true;
+    i.code = m ? parseInt(m[1], 10) : null; i.outfit = m ? parseInt(m[2], 10) : null;
   }
+  const outfit = Math.min(...items.filter((i) => i.code !== null && i.code < 100).map((i) => i.outfit)); // 기본 옷 (해당 파일이 없으면 Infinity)
+  for (const i of items) if (i.code !== null && (i.code >= 100 || i.outfit !== outfit)) i.variant = true;
   const out = {}, used = new Set();
   if (flat) for (const mood of Object.keys(CODE)) for (const c of CODE[mood]) {
     const hit = items.find((i) => !i.variant && i.code === c && !used.has(i.e));
@@ -65,8 +68,7 @@ function pickFaces(entries) {
     if (hit) { out[mood] = hit.e; used.add(hit.e); }
   }
   if (!out.base) { out.base = items[0].e; used.add(items[0].e); }
-  // 못 찾은 칸은 남은 그림으로 채우고, 그래도 없으면 기본 표정 (말하기는 비워 둠: 아무 표정이나 넣으면 말할 때 얼굴이 통째로 바뀜)
-  for (const mood of Object.keys(MOOD_WORDS)) if (!out[mood] && mood !== 'talk') { const rest = items.find((i) => !used.has(i.e) && !i.variant); if (rest) { out[mood] = rest.e; used.add(rest.e); } else out[mood] = out.base; }
+  // 못 찾은 칸은 비워 둠 (그 표정 차례에는 기본 표정이 나옴). 남는 그림을 아무 칸에나 넣으면 웃을 차례에 놀란 얼굴이 나오는 식으로 어긋남
   return out;
 }
 
