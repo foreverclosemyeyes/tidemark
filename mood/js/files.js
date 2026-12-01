@@ -56,8 +56,9 @@ export async function exportData() {
   toast(T('백업 파일을 만들었어요'));
 }
 
-// 백업 챙기기: 기록이 일주일치 넘게 쌓였는데 백업한 적이 없거나 2주가 넘었으면 오늘 화면에 한 줄 알려 준다
-const BACKUP_EVERY = 14, BACKUP_SNOOZE = 7;
+// 백업 챙기기: 기록이 일주일치 넘게 쌓였는데 백업한 적이 없거나 일주일이 넘었으면 오늘 화면에 한 줄 알려 준다
+// (2주마다 알리다가, 기록이 날아가지 않게 해 달라고 해서 일주일로 줄였다. 닫으면 사흘 뒤에 다시 알린다, 2026-12-01)
+const BACKUP_EVERY = 7, BACKUP_SNOOZE = 3;
 export const daysSinceBackup = () => (db.settings.lastBackup ? Math.round((parse(today()) - parse(db.settings.lastBackup)) / 86400000) : null);
 export function backupDue() {
   const since = daysSinceBackup();
