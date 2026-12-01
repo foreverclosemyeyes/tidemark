@@ -123,14 +123,15 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
     const before = cols.slice(Math.max(0, i - 3), i).reverse().find((p) => p.mood != null);
     return before && before.mood - c.mood >= DROP ? { i, by: before.mood - c.mood, text: brief(c.note) } : null;
   }).filter((d) => d && d.text).sort((a, b) => b.by - a.by);
-  const fsn = 10 * scale, noteW = (t) => t.length * fsn * 0.95 + 12, shownNotes = [];
+  const fsn = 10 * scale, noteW = (t) => t.length * fsn * 0.95 + 6, shownNotes = [];
   drops.forEach((d) => { if (shownNotes.length < MAX_NOTES && shownNotes.every((o) => Math.abs(cx(o.i) - cx(d.i)) > (noteW(o.text) + noteW(d.text)) / 2 + 6)) shownNotes.push(d); });
-  // 내려간 점 바로 아래에 위를 가리키는 화살표, 그 아래에 글 (내려간 날의 아래쪽이 대개 비어 있다)
+  // 내려간 점에 작은 점을 찍고, 가는 줄을 아래로 내려 그 끝에 글을 적는다 (내려간 날의 아래쪽이 대개 비어 있다).
+  // 테두리 상자와 화살표로 그렸더니 투박하다고 해서, 신문 그래프의 주석처럼 상자 없이 가늘게 바꿨다 (2026-12-01). 글 둘레는 바탕색으로 둘러 선과 겹쳐도 읽힌다.
   const notes = shownNotes.map(({ i, text }) => {
-    const x = cx(i), y = yS(cols[i].mood), w = noteW(text), top = Math.min(H - 20, y + 20), tx = Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, x));
-    return `<g class="flow-note"><path d="M${x.toFixed(1)} ${(top - 1).toFixed(1)}V${(y + 7).toFixed(1)}m-3 3.5l3 -4.5l3 4.5" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--muted)"/>
-      <rect x="${(tx - w / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${w.toFixed(1)}" height="${(fsn + 7).toFixed(1)}" rx="4" style="fill:var(--bg);stroke:var(--line)"/>
-      <text x="${tx.toFixed(1)}" y="${(top + fsn + 1.5).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" style="fill:var(--text)">${esc(text)}</text></g>`;
+    const x = cx(i), y = yS(cols[i].mood), w = noteW(text), top = Math.min(H - fsn - 6, y + 22), tx = Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, x));
+    return `<g class="flow-note"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + 6).toFixed(1)}" y2="${(top - 2).toFixed(1)}" stroke-width="0.8" style="stroke:var(--muted)"/>
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" stroke-width="1.6" style="fill:${accent};stroke:var(--bg)"/>
+      <text x="${tx.toFixed(1)}" y="${(top + fsn).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" stroke-width="3.5" stroke-linejoin="round" style="fill:var(--text);stroke:var(--bg);paint-order:stroke">${esc(text)}</text></g>`;
   }).join('');
   const chart = !shown.length ? '' : svg(H + 6, `${vlines(H)}${grid((tall ? [0, 2, 4, 6, 8, 10] : [0, 5, 10]).map((v) => [v, String(v)]), yS)}${marks}
     ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${impacts}${notes}`, 'flow-chart');
