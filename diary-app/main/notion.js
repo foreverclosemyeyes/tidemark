@@ -349,8 +349,8 @@ async function fetchEvents(client, cfg, rangeStart, rangeEnd, mode = 'tags') {
     .sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end));
 }
 
-// 진행 중 업무 하나 만들기: 상태 '진행중', 담당자 나, 마감일은 기간에. 분류(Cell·우선순위)는 내가 가장 최근에 만든 업무를 따름
-async function createTask(client, cfg, { name, end }) {
+// 진행 중 프로젝트(업무) 하나 만들기: 상태 '진행중', 담당자 나, 기간에 시작~끝. 분류(Cell·우선순위)는 내가 가장 최근에 만든 업무를 따름
+async function createTask(client, cfg, { name, start, end }) {
   const recent = await client.request('POST', `/data_sources/${cfg.dataSourceId}/query`, {
     filter: { property: '담당자', people: { contains: cfg.userId } }, sorts: [{ timestamp: 'created_time', direction: 'descending' }], page_size: 1,
   }).catch(() => ({ results: [] }));
@@ -360,7 +360,7 @@ async function createTask(client, cfg, { name, end }) {
     상태: { status: { name: '진행중' } },
     담당자: { people: [{ id: cfg.userId }] },
   };
-  if (end) properties['기간'] = { date: { start: end } };
+  if (end) properties['기간'] = { date: { start: start || end, end: start && start !== end ? end : null } };
   for (const k of ['Cell', '우선순위']) if (like[k] && like[k].select) properties[k] = { select: { name: like[k].select.name } };
   return client.request('POST', '/pages', { parent: { type: 'data_source_id', data_source_id: cfg.dataSourceId }, properties });
 }

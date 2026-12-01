@@ -44,7 +44,7 @@ function contextText(ctx) {
     `오늘 끝낸 일: ${ctx.done.length ? ctx.done.join(' / ') : '없음'}`,
     `오늘 남은 일: ${ctx.left.length ? ctx.left.join(' / ') : '없음'}`,
     `마감 3일 이내(또는 지난) 업무: ${ctx.urgent.length ? ctx.urgent.map((u) => `${u.name} ${u.dday}`).join(' / ') : '없음'}`,
-    `진행 중 업무 전체: ${ctx.quests.length ? ctx.quests.join(' / ') : '없음'}`,
+    `진행 중 프로젝트(큰 업무) 전체: ${ctx.quests.length ? ctx.quests.join(' / ') : '없음'}`,
   ].join('\n');
 }
 

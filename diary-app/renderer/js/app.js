@@ -391,7 +391,7 @@
   }
 
   // ---------- 업무별 체크리스트 ----------
-  // 진행 중 업무를 누르면 기록 카드가 그 업무의 체크리스트로 바뀜. 날짜를 누르면 날짜 기록으로 돌아감.
+  // 진행 중 프로젝트를 누르면 기록 카드가 그 프로젝트의 체크리스트로 바뀜. 날짜를 누르면 날짜 기록으로 돌아감.
   // 노션 업무는 그 업무 페이지 안의 체크박스와 맞춰 쓰고(누를 때 읽어 옴), 노션 없이 만든 내 업무는 이 컴퓨터에만 저장
   const qKey = (q) => String(q.id).replace(/-/g, '');
   const questTodos = (q) => (state.data.questTodos || {})[qKey(q)] || [];
@@ -414,7 +414,7 @@
     const quest = viewedQuest();
     if (!quest) state.questView = null; // 보던 업무가 끝났거나 숨겨짐
     $('#record').classList.toggle('quest-view', !!quest);
-    const titleEl = S('section', quest ? '업무 기록' : isToday ? '오늘의 기록' : '그날의 기록'); // 날짜는 오른쪽 위 날짜표에만
+    const titleEl = S('section', quest ? '프로젝트 기록' : isToday ? '오늘의 기록' : '그날의 기록'); // 날짜는 오른쪽 위 날짜표에만
     // 레퍼런스의 'Daily Log' 처럼 한 글자에 회색 블록
     if (!state.theme.text.section.perChar) {
       const t = titleEl.textContent, k = t.lastIndexOf('기');
@@ -426,7 +426,7 @@
     if (quest) {
       const back = h('button', 'q-back', '← 날짜 기록'); back.onclick = closeQuest;
       const d = dday(quest);
-      sub.append(back, h('span', 'q-view-name', quest.name), h('span', 'q-view-due', quest.end ? `마감 ${quest.end.slice(5).replace('-', '/')} · ${d === 0 ? 'D-DAY' : d > 0 ? `D-${d}` : `D+${-d}`}` : '마감일 없음'));
+      sub.append(back, h('span', 'q-view-name', quest.name), h('span', 'q-view-due', d === null ? periodText(quest) : `${periodText(quest)} · ${d === 0 ? 'D-DAY' : d > 0 ? `D-${d}` : `D+${-d}`}`));
     }
     const c = count(info && info.items);
     const rc = $('#record-count'); rc.innerHTML = '';
@@ -436,25 +436,26 @@
     const evBox = $('#record-events'); evBox.innerHTML = '';
     for (const e of quest ? [] : eventsOn(state.selected)) {
       const chip = h('button', 'ev-chip' + (isMeet(e) ? ' meet' : ''), `${e.name}${e.start !== e.end ? ` ${e.start.slice(5).replace('-', '/')}–${e.end.slice(5).replace('-', '/')}` : ''}`);
-      chip.title = '노션에서 열기';
-      chip.onclick = () => window.diary.open(e.url);
+      const mine = e.url ? null : visibleQuests().find((q) => q.id === e.id); // 노션 없이 쓸 때: 내 프로젝트
+      chip.title = e.url ? '노션에서 열기' : '이 프로젝트의 체크리스트 보기';
+      chip.onclick = () => (e.url ? window.diary.open(e.url) : mine && openQuest(mine));
       evBox.append(chip);
     }
-    // 기록 화면 아래: 진행 중 업무 (마감 가까운 순 5개)
+    // 기록 화면 아래: 진행 중 프로젝트 (마감 가까운 순 5개)
     const rq = $('#record-quests'); rq.innerHTML = '';
     const qs = visibleQuests();
     if (qs.length) {
       const head = h('div', 'rq-head');
       const more = h('button', 'rq-more', `ALL ${qs.length} →`);
       more.onclick = () => { $('#record').dataset.tab = 'quests'; };
-      head.append(h('b', null, '진행 중 업무'), more);
+      head.append(h('b', null, '진행 중 프로젝트'), more);
       rq.append(head);
       const box = h('div', 'rq-list scroll'); rq.append(box);
       for (const q of qs) {
         const d = dday(q);
         const row = h('div', 'rq-row' + (d !== null && d <= 3 ? ' soon' : '') + (d !== null && d < 0 ? ' over' : ''));
         row.append(h('span', 'rq-name', q.name), h('span', 'rq-dd', d === null ? '—' : d === 0 ? 'D-DAY' : d > 0 ? `D-${d}` : `D+${-d}`));
-        row.title = '눌러서 이 업무의 체크리스트 보기';
+        row.title = '눌러서 이 프로젝트의 체크리스트 보기';
         row.onclick = () => openQuest(q);
         box.append(row);
       }
@@ -480,8 +481,8 @@
     else {
       list.innerHTML = '';
       const qs = quest && (state.data.questState || {})[qKey(quest)]; // 노션 업무일 때만 있음
-      const msg = quest ? (qs && qs.error ? `⚠ ${qs.error}` : qs && qs.loading ? '노션에서 이 업무의 체크리스트를 불러오는 중…'
-        : `이 업무에서 할 일을 아래 칸에 적어 보세요.\n(${qs ? '노션의 이 업무 페이지에 체크리스트로 들어가요' : '이 컴퓨터에만 저장돼요'})`)
+      const msg = quest ? (qs && qs.error ? `⚠ ${qs.error}` : qs && qs.loading ? '노션에서 이 프로젝트의 체크리스트를 불러오는 중…'
+        : `이 프로젝트에서 할 일을 아래 칸에 적어 보세요.\n(${qs ? '노션의 이 페이지에 체크리스트로 들어가요' : '이 컴퓨터에만 저장돼요'})`)
         : state.data.local ? '아래 칸에 할 일을 적어 보세요.'
         : (sel.getDay() === 0 || sel.getDay() === 6) ? '주말이에요. 푹 쉬어요!' : '이 날짜의 체크리스트가 없어요.';
       const e = h('div', 'empty'); e.append(S('body', msg)); e.style.whiteSpace = 'pre-line';
@@ -504,58 +505,82 @@
     const names = { ...(state.settings.hiddenQuestNames || {}), [String(q.id).replace(/-/g, '')]: q.name };
     state.settings = await window.diary.setSettings({ hiddenQuests: list, hiddenQuestNames: names });
     renderQuests(); renderRecord();
-    toast(`"${q.name}" 숨김 · SETTING > 연결 > 숨긴 업무에서 되돌릴 수 있어요`, 3500);
+    toast(`"${q.name}" 숨김 · SETTING > 연결 > 숨긴 프로젝트에서 되돌릴 수 있어요`, 3500);
   }
 
-  // 진행 중 업무 추가 칸: 이름 + 마감일(안 넣어도 됨). Enter 로 추가
-  function questForm() {
+  // 프로젝트를 적는 칸: 이름 + 기간(시작 ~ 끝. 하나만 넣으면 그날이 마감일, 둘 다 비워도 됨). Enter 로 저장.
+  // q 를 주면 그 프로젝트를 고치는 칸 (이 컴퓨터에 저장한 것만. Esc 로 그만둠)
+  function questForm(q) {
     const f = h('form', 'q-form');
-    const name = h('input'); name.type = 'text'; name.placeholder = '업무 이름 (Enter)'; name.maxLength = 200;
-    const due = h('input'); due.type = 'date'; due.title = '마감일 (안 넣어도 돼요)';
-    f.append(name, due);
+    const name = h('input'); name.type = 'text'; name.placeholder = '프로젝트 이름 (Enter)'; name.maxLength = 200;
+    const from = h('input'); from.type = 'date'; from.title = '시작하는 날 (안 넣어도 돼요)';
+    const to = h('input'); to.type = 'date'; to.title = '끝나는 날 · 마감일 (안 넣어도 돼요)';
+    const ok = h('button', 'q-ok', q ? '저장' : '추가'); ok.type = 'submit';
+    if (q) { name.value = q.name; from.value = q.start && q.start !== q.end ? q.start : ''; to.value = q.end || q.start || ''; }
+    from.onchange = () => { if (from.value) to.min = from.value; else to.removeAttribute('min'); };
+    from.onchange();
+    const dates = h('div', 'q-dates'); dates.append(from, h('span', null, '~'), to, ok);
+    f.append(name, dates);
+    const all = [name, from, to, ok];
     f.onsubmit = async (e) => {
       e.preventDefault();
-      if (!name.value.trim()) return;
-      name.disabled = due.disabled = true;
-      const r = await window.diary.addQuest(name.value, due.value);
-      if (r.ok) { renderQuests.adding = false; toast(r.notion ? '노션 업무 DB에 추가했어요.' : '추가했어요.'); renderQuests(); }
-      else { name.disabled = due.disabled = false; toast(r.message, 5000); }
+      if (!name.value.trim()) { name.focus(); return; }
+      all.forEach((el) => { el.disabled = true; });
+      const r = q ? await window.diary.editQuest(q.id, name.value, from.value, to.value) : await window.diary.addQuest(name.value, from.value, to.value);
+      if (r.ok) { renderQuests.adding = false; renderQuests.editing = null; toast(q ? '고쳤어요.' : r.notion ? '노션 업무 DB에 추가했어요.' : '추가했어요.'); renderQuests(); }
+      else { all.forEach((el) => { el.disabled = false; }); toast(r.message, 5000); }
     };
+    f.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); renderQuests.adding = false; renderQuests.editing = null; renderQuests(); } };
+    f.onclick = (e) => e.stopPropagation();
     f.focusName = () => name.focus();
     return f;
   }
+  const md = (iso) => iso.slice(5).replace('-', '/');
+  // 프로젝트의 기간을 한 줄로: '11/20 ~ 12/05' · 하루뿐이면 '마감 11/20' · 없으면 '기간 없음'
+  const periodText = (q) => (q.end && q.start && q.start !== q.end ? `${md(q.start)} ~ ${md(q.end)}` : q.end || q.start ? `마감 ${md(q.end || q.start)}` : '기간 없음');
 
   function renderQuests() {
     const quests = visibleQuests();
     const head = $('#quest-title'); head.innerHTML = '';
     const add = h('button', 'q-add', renderQuests.adding ? '×' : '+');
-    add.title = renderQuests.adding ? '닫기' : '업무 추가';
-    add.onclick = () => { renderQuests.adding = !renderQuests.adding; renderQuests(); if (renderQuests.form) renderQuests.form.focusName(); };
-    head.append(S('section', '진행 중 업무'), add);
+    add.title = renderQuests.adding ? '닫기' : '프로젝트 추가';
+    add.onclick = () => { renderQuests.adding = !renderQuests.adding; renderQuests.editing = null; renderQuests(); if (renderQuests.form) renderQuests.form.focusName(); };
+    head.append(S('section', '진행 중 프로젝트'), add);
     const list = $('#quest-list');
     // 추가 칸은 한 번 만든 것을 그대로 둠: 동기화로 다시 그려져도 치던 글과 커서가 남음
     const form = renderQuests.form = renderQuests.adding ? (renderQuests.form || questForm()) : null;
-    [...list.children].forEach((c) => { if (c !== form) c.remove(); });
+    // 고치는 칸도 마찬가지로 그대로 둠 (그 프로젝트의 줄 자리에 놓임)
+    const editing = renderQuests.editing ? quests.find((q) => q.id === renderQuests.editing) : null;
+    if (!editing) renderQuests.editForm = renderQuests.editing = null;
+    else if (!renderQuests.editForm || renderQuests.editForm.dataset.id !== editing.id) { renderQuests.editForm = questForm(editing); renderQuests.editForm.dataset.id = editing.id; setTimeout(() => renderQuests.editForm && renderQuests.editForm.focusName(), 0); }
+    const editForm = renderQuests.editForm;
+    [...list.children].forEach((c) => { if (c !== form && c !== editForm) c.remove(); });
     if (form && form.parentNode !== list) list.prepend(form);
     if (!quests.length && !renderQuests.adding) {
-      const e = h('div', 'empty'); e.append(S('body', '진행 중인 업무가 없어요.'));
+      const e = h('div', 'empty'); e.append(S('body', state.data.local ? '진행 중인 프로젝트가 없어요.\n위의 + 를 눌러 이름과 기간을 적어 보세요.' : '진행 중인 프로젝트가 없어요.'));
       list.append(e);
     }
     for (const q of quests) {
+      if (q === editing) { list.append(editForm); continue; }
       const d = dday(q);
       const row = h('div', 'quest' + (d !== null && d <= 3 ? ' soon' : '') + (d !== null && d < 0 ? ' over' : '') + (state.questView === qKey(q) ? ' cur' : ''));
       row.append(S('quest', q.name));
       const meta = h('div', 'meta');
-      meta.append(h('span', 'st', q.status || ''), h('span', null, q.end ? `마감 ${q.end.slice(5).replace('-', '/')}` : '마감일 없음'));
+      meta.append(h('span', 'st', q.status || ''), h('span', null, periodText(q)));
       const tc = count(questTodos(q)); // 이 업무의 체크리스트 진행
       if (tc.total) meta.append(h('span', 'q-prog' + (tc.done === tc.total ? ' all' : ''), `☑ ${tc.done}/${tc.total}`));
       row.append(meta);
       row.append(h('div', 'dd', d === null ? '—' : d === 0 ? 'D-DAY' : d > 0 ? `D-${d}` : `D+${-d}`));
-      row.title = '눌러서 이 업무의 체크리스트 보기';
+      row.title = '눌러서 이 프로젝트의 체크리스트 보기';
       row.onclick = () => openQuest(q);
-      const x = h('button', 'q-hide', '×'); x.title = q.url ? '이 업무 숨기기 (휴지통에 있는 업무 등)' : '이 업무 지우기';
+      const x = h('button', 'q-hide', '×'); x.title = q.url ? '이 프로젝트 숨기기 (휴지통에 있는 것 등)' : '이 프로젝트 지우기';
       x.onclick = async (e) => { e.stopPropagation(); if (q.url) hideQuest(q); else { await window.diary.removeQuest(q.id); toast(`"${q.name}" 지웠어요.`); } };
       row.append(x);
+      if (!q.url) { // 이 컴퓨터에 저장한 프로젝트는 이름·기간을 고칠 수 있음 (노션의 것은 노션에서)
+        const ed = h('button', 'q-hide q-edit', '✎'); ed.title = '이름 · 기간 고치기';
+        ed.onclick = (e) => { e.stopPropagation(); renderQuests.editing = q.id; renderQuests.adding = false; renderQuests(); };
+        row.append(ed);
+      }
       list.append(row);
     }
   }
@@ -1161,6 +1186,7 @@
     let txt = '';
     if (d.error) txt = '⚠ ' + d.error;
     else if (d.syncing) txt = '동기화 중…';
+    else if (d.local) txt = ''; // 노션 없이 쓰는 중: 맞출 곳이 없음
     else if (d.lastSync) { const t = new Date(d.lastSync); txt = `마지막 동기화 ${pad(t.getHours())}:${pad(t.getMinutes())}`; }
     el.textContent = txt.length > 70 ? txt.slice(0, 70) + '…' : txt;
     el.title = d.error || '';
@@ -1169,7 +1195,9 @@
     rs.classList.toggle('relogin', !!d.relogin);
     rs.title = d.error || '';
     if (d.relogin) { rs.textContent = '노션 다시 로그인 ↗'; rs.onclick = relogin; state.notionLogin = false; }
+    else if (d.local) { rs.onclick = null; rs.textContent = '이 컴퓨터에 저장'; rs.title = '노션 없이 쓰는 중이에요. 적은 내용은 이 컴퓨터에만 저장돼요.'; }
     else { rs.onclick = null; rs.textContent = d.lastSync ? `SYNC ${pad(new Date(d.lastSync).getHours())}:${pad(new Date(d.lastSync).getMinutes())}${d.error ? ' ⚠' : ''}` : ''; }
+    $('#btn-refresh').hidden = !!d.local; // 노션과 다시 맞추는 버튼
     if (d.relogin && !renderSync.told) toast('노션 로그인이 풀렸어요. 기록 카드 아래 "노션 다시 로그인"을 눌러 주세요.', 9000);
     renderSync.told = !!d.relogin;
     $('#btn-pin').classList.toggle('on', !!state.settings.alwaysOnTop);

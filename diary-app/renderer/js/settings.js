@@ -146,8 +146,11 @@
   }
 
   function renderConnect(body) {
-    const n = C.section('노션 연결 (안 해도 쓸 수 있어요)', true);
-    n.body.append(note(state.data.local ? '<b>지금은 노션 없이 쓰는 중이에요.</b> 체크리스트와 진행 중 업무는 이 컴퓨터에만 저장돼요. 노션과 맞춰 쓰려면 아래에서 연결하고, 맨 아래 <b>노션 대상</b>에 업무 DB와 내 사용자 id 를 넣으세요.' : '노션에 연결돼 있어요. 체크리스트와 진행 중 업무를 노션 업무 DB와 맞춰요.'));
+    // 노션 없이 쓰는 사람: 맨 위에 '연결 없이 그대로 써도 된다'를 먼저 알리고, 노션 칸은 접어 둠 (연결을 시작했으면 펼쳐 둠)
+    const local = !!state.data.local;
+    if (local) body.append(note('<b>아무것도 연결하지 않아도 그대로 쓸 수 있어요.</b> 할 일 · 프로젝트 · 능력치는 이 컴퓨터에만 저장돼요. 아래 연결들은 필요할 때만 하세요.'));
+    const n = C.section(local ? '노션 연결 (선택)' : '노션 연결', !local || !!state.notionLogin || !!state.hasKeys.notion);
+    n.body.append(note(local ? '노션의 업무 DB와 맞춰 쓰고 싶을 때만 연결하세요. 아래에서 연결한 뒤, 맨 아래 <b>노션 대상</b>에 업무 DB와 내 사용자 id 를 넣으면 돼요.' : '노션에 연결돼 있어요. 체크리스트와 진행 중 프로젝트를 노션 업무 DB와 맞춰요.'));
     const lg = h('div', 'key');
     lg.append(h('div', 'ctl-label', '노션으로 로그인 (관리자 권한 없이 — 추천)'));
     lg.append(h('div', 'key-status ' + (state.notionLogin ? 'ok' : ''), state.notionLogin ? '● 로그인됨' : '○ 아직 안 함'));
@@ -256,9 +259,9 @@
     }));
     g.body.append(note('창을 닫아도(✕) 앱은 메뉴 막대/트레이에 남아 정시 알림을 보내요. 완전히 끄려면 트레이 아이콘 → "완전히 종료".'));
     if (!state.settings.isPackaged) { /* 개발 실행에서는 자동 실행이 등록되지 않음 */ }
-    const hq = C.section(`숨긴 업무 (${(state.settings.hiddenQuests || []).length})`);
+    const hq = C.section(`숨긴 프로젝트 (${(state.settings.hiddenQuests || []).length})`);
     const names = state.settings.hiddenQuestNames || {};
-    if (!(state.settings.hiddenQuests || []).length) hq.body.append(note('진행 중 업무 줄에 마우스를 올려 <b>×</b>를 누르면 여기로 숨겨져요. (휴지통에 넣은 노션 업무가 보일 때 쓰세요)'));
+    if (!(state.settings.hiddenQuests || []).length) hq.body.append(note('진행 중 프로젝트 줄에 마우스를 올려 <b>×</b>를 누르면 여기로 숨겨져요. (휴지통에 넣은 노션 업무가 보일 때 쓰세요)'));
     for (const id of state.settings.hiddenQuests || []) {
       const r = h('div', 'row-inline');
       r.append(h('span', 'file-name', names[id] || id), btn('다시 보이기', 'sm', async () => {
@@ -268,7 +271,9 @@
       hq.body.append(r);
     }
     ids.body.append(note('노션과 맞춰 쓸 때만 필요해요. 업무 DB에는 <b>Name · 상태 · 담당자 · 기간</b> 속성이 있어야 하고, 날짜별 체크리스트는 이름에 <b>"운영성 업무"</b>가 들어간 주간 페이지에서 읽어요. 비워 두면 노션 없이 이 컴퓨터에만 저장해요.'));
-    body.append(n.el, ids.el, gm.el, hq.el, up.el, g.el);
+    // 노션 없이 쓰는 사람에게는 늘 쓰는 것(일반 · 업데이트)을 먼저, 노션 것은 뒤로. 숨긴 프로젝트는 노션 쪽에만 있는 기능
+    if (local) body.append(g.el, up.el, gm.el, n.el, ids.el);
+    else body.append(n.el, ids.el, gm.el, hq.el, up.el, g.el);
   }
 
   // ---------- 꾸미기 ----------
@@ -350,6 +355,7 @@
       sel.value = state.settings.eventMode || 'all';
       sel.onchange = async () => { state.settings = await window.diary.setSettings({ eventMode: sel.value }); D.toast('일정을 다시 불러오는 중…'); };
       er.append(h('label', 'ctl-label', '달력 일정 점'), sel, h('span'));
+      er.hidden = !!state.data.local; // 노션 없이 쓸 때는 기간을 적은 내 프로젝트가 그대로 일정
       mode.body.append(er);
       mode.body.append(btn('하루 시작 컷 미리 보기', '', () => D.cutscene.play({ force: true })));
       mode.body.append(note('일정은 노션 "기간"으로 표시돼요. 하루짜리는 ○, 여러 날은 ○—○ 로 이어져요. Tags에 meeting·seminar 가 있으면 포인트 색이에요.'));
@@ -552,7 +558,12 @@
   function init() {
     document.getElementById('btn-settings').onclick = () => (document.body.classList.contains('settings-open') ? close() : open());
     snapshotHistory();
-    if (!state.hasKeys.notion && !state.settings.welcomed) { tab = 'connect'; setTimeout(open, 400); window.diary.setSettings({ welcomed: true }).then((v) => { state.settings = v; }); }
+    // 처음 켰을 때: 설정(노션 연결)을 불쑥 열지 않고, 바로 써도 된다는 것만 알림. 연결은 원하는 사람이 SETTING 에서
+    if (!state.hasKeys.notion && !state.settings.welcomed) {
+      tab = 'connect';
+      setTimeout(() => D.toast('바로 쓰면 돼요. 오른쪽 종이에 오늘 할 일을, 그 아래 종이에 프로젝트를 적어 보세요. 노션 · Claude 연결은 SETTING 에서 (안 해도 돼요)', 14000), 6000); // 하루 시작 컷이 지나간 뒤에
+      window.diary.setSettings({ welcomed: true }).then((v) => { state.settings = v; });
+    }
     window.addEventListener('keydown', (e) => {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;

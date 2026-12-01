@@ -112,9 +112,15 @@ body.layout-bigcal #record.quest-view #bc-tag { max-width: 100%; overflow: hidde
 .quest .q-prog { font-weight: 800; }
 .quest .q-prog.all { color: var(--accent); }
 .quest.cur { background: color-mix(in srgb, var(--card-text-solid) 10%, transparent); }
-.q-form { display: flex; gap: 6px; padding: 4px 2px 8px; border-bottom: 1px solid color-mix(in srgb, var(--card-text-solid) 18%, transparent); }
+.q-form { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 4px 2px 8px; border-bottom: 1px solid color-mix(in srgb, var(--card-text-solid) 18%, transparent); }
+.q-form .q-dates { display: flex; align-items: center; gap: 4px; flex: 1 1 100%; min-width: 0; color: var(--card-text); font: 700 12px "Nanum Gothic", sans-serif; }
+.q-form .q-dates input { flex: 1 1 0; }
+.q-form .q-ok { flex: none; border: 0; background: #0b0b0b; color: #fff; padding: 3px 10px; font: 800 12px "Nanum Gothic", sans-serif; clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); cursor: pointer; }
+.q-form .q-ok:hover { background: var(--accent); }
+.q-hide.q-edit { right: 18px; font-size: 11px; }
+body.layout-bigcal #right > #quests .q-hide.q-edit { right: 24px; }
 .q-form input { border: 0; border-bottom: 1.5px solid #0b0b0b55; background: transparent; color: var(--card-text); font: 700 13px "Nanum Gothic", sans-serif; outline: none; padding: 3px 2px; min-width: 0; }
-.q-form input[type="text"] { flex: 1; }
+.q-form input[type="text"] { flex: 1 1 100%; }
 .q-form input:focus { border-bottom-color: var(--accent); }
 /* 할 일 추가 칸 */
 #todo-add { display: none; }

@@ -86,7 +86,8 @@ function snapshot() {
     // 업무별 체크리스트: 노션 업무는 그 페이지 안의 체크박스, 내 업무(노션 없이)는 이 컴퓨터에 저장한 것
     questTodos: { ...store.get('questTodos', {}), ...Object.fromEntries([...questLists].map(([k, l]) => [k, l.items || []])) },
     questState: Object.fromEntries([...questLists].map(([k, l]) => [k, { notion: true, loading: !!l.loading, error: l.error || null }])),
-    events: state.events,
+    // 노션 없이 쓸 때는 기간을 적어 둔 내 프로젝트가 달력의 일정이 됨
+    events: state.local ? state.quests.filter((q) => q.start).map(({ id, name, status, start, end }) => ({ id, url: '', name, status, start, end: end || start, tags: [] })) : state.events,
     weeks: state.weeks.map(({ days: _d, meta: _m, adders: _a, ...rest }) => rest),
     days,
     lastSync: state.lastSync,
@@ -693,27 +694,36 @@ function ensureWeekPage(date) {
   return creatingWeeks.get(week.monday);
 }
 
-// ---------- 진행 중 업무 추가 ----------
-// 노션 연결 상태면 업무 DB 에 페이지를 만들고(상태 '진행중', 담당자 나, 마감일은 기간에), 아니면 이 컴퓨터에만 저장
-async function addQuest(name, end) {
-  name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  end = /^\d{4}-\d{2}-\d{2}$/.test(String(end || '')) ? String(end) : null;
-  if (!name) return { ok: false, message: '업무 이름을 적어 주세요.' };
+// ---------- 진행 중 프로젝트 추가 · 고치기 ----------
+// 기간: 시작일과 끝나는 날. 하나만 적으면 그날 하루(= 마감일), 거꾸로 적으면 바로잡음. 둘 다 비면 기간 없음
+const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+function period(start, end) {
+  let s = isoDate(start), e = isoDate(end);
+  if (s && e && s > e) [s, e] = [e, s];
+  return { start: s || e, end: e || s };
+}
+const questName = (name) => String(name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+const sortQuests = () => state.quests.sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'));
+// 노션 연결 상태면 업무 DB 에 페이지를 만들고(상태 '진행중', 담당자 나, 기간에 시작~끝), 아니면 이 컴퓨터에만 저장
+async function addQuest(name, from, to) {
+  name = questName(name);
+  const { start, end } = period(from, to);
+  if (!name) return { ok: false, message: '프로젝트 이름을 적어 주세요.' };
   if (offline()) {
-    state.quests.push({ id: newId(), url: '', name, status: '진행중', start: end, end, tags: [], local: true });
-    state.quests.sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'));
+    state.quests.push({ id: newId(), url: '', name, status: '진행중', start, end, tags: [], local: true });
+    sortQuests();
     saveLocal(); pushData();
     return { ok: true };
   }
   try {
     const token = secrets.get('notion');
-    if (token) await notion.createTask(new notion.NotionClient(token), cfg(), { name, end });
+    if (token) await notion.createTask(new notion.NotionClient(token), cfg(), { name, start, end });
     else {
       const c = cfg();
       // 내가 가장 최근에 만든 업무의 분류(Cell·우선순위)를 그대로 따름
       const like = await mcp.sql(c.dataSourceId, `SELECT Cell, "우선순위" FROM {T} WHERE "담당자" LIKE ${sqlStr(`%${c.userId}%`)} ORDER BY createdTime DESC LIMIT 1`).catch(() => []);
       const properties = { Name: name, 상태: '진행중', 담당자: [c.userId] };
-      if (end) Object.assign(properties, { 'date:기간:start': end, 'date:기간:is_datetime': 0 });
+      if (end) Object.assign(properties, { 'date:기간:start': start, 'date:기간:is_datetime': 0 }, end !== start ? { 'date:기간:end': end } : {});
       for (const k of ['Cell', '우선순위']) if (like[0] && like[0][k]) properties[k] = like[0][k];
       await mcp.call('notion-create-pages', { parent: { type: 'data_source_id', data_source_id: c.dataSourceId }, pages: [{ properties }], allow_async: false });
     }
@@ -721,11 +731,22 @@ async function addQuest(name, end) {
     return { ok: true, notion: true };
   } catch (e) {
     console.error('[add quest]', e);
-    return { ok: false, message: e.friendly || '노션에 업무를 추가하지 못했어요.' };
+    return { ok: false, message: e.friendly || '노션에 추가하지 못했어요.' };
   }
 }
+// 이 컴퓨터에 저장한 프로젝트의 이름·기간 고치기 (노션의 것은 노션에서 고침)
+function editQuest(id, name, from, to) {
+  const q = offline() ? state.quests.find((x) => x.id === id) : null;
+  if (!q) return { ok: false, message: '노션에 있는 프로젝트는 노션에서 고쳐 주세요.' };
+  name = questName(name);
+  if (!name) return { ok: false, message: '프로젝트 이름을 적어 주세요.' };
+  Object.assign(q, { name }, period(from, to));
+  sortQuests();
+  saveLocal(); pushData();
+  return { ok: true };
+}
 function removeQuest(id) {
-  if (!offline()) return { ok: false, message: '노션에 있는 업무는 노션에서 지워 주세요. (× 는 이 앱에서만 숨겨요)' };
+  if (!offline()) return { ok: false, message: '노션에 있는 프로젝트는 노션에서 지워 주세요. (× 는 이 앱에서만 숨겨요)' };
   state.quests = state.quests.filter((q) => q.id !== id);
   questTodo((all) => { QT.drop(all, id); return true; });
   saveLocal(); pushData();
@@ -1248,7 +1269,8 @@ function registerIpc() {
   });
   ipcMain.handle('clipboard:write', (_e, text) => { clipboard.writeText(String(text || '')); return true; });
   ipcMain.handle('chat:clear', () => { store.set('chat', []); push('chat', []); return []; });
-  ipcMain.handle('quest:add', (_e, name, end) => addQuest(name, end));
+  ipcMain.handle('quest:add', (_e, name, from, to) => addQuest(name, from, to));
+  ipcMain.handle('quest:edit', (_e, id, name, from, to) => editQuest(String(id), name, from, to));
   ipcMain.handle('quest:remove', (_e, id) => removeQuest(String(id)));
   ipcMain.handle('quest:todo:add', (_e, questId, text) => addQuestTodo(String(questId), String(text)));
   ipcMain.handle('quest:open', (_e, questId) => openQuest(String(questId)));
