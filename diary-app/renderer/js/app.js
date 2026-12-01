@@ -809,7 +809,7 @@
   // 포인트업·랭크업 앞머리: 캐릭터 머리 위에서 작은 음표들이 까딱거리다가 화면 밖으로 크게 튀어나감
   function noteIntro(count, rank) {
     return new Promise((resolve) => {
-      const fig = $('#asst-figure img'), r = fig && !$('#assistant').hidden ? fig.getBoundingClientRect() : null;
+      const r = $('#assistant').hidden ? null : D.face.rect();
       const on = r && r.width > 0, vh = innerHeight / 100;
       // 머리 위 한 점. 캐릭터가 없거나 숨겨져 있으면 화면 왼쪽 가운데쯤
       const hx = on ? r.left + r.width * 0.5 : innerWidth * 0.3, hy = on ? r.top + r.height * 0.2 : innerHeight * 0.5;

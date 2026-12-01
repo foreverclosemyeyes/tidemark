@@ -214,7 +214,8 @@
 
 마지막에 지침과 따로, 네가 쓰면서 확신이 없었던 부분을 3개 이내로 알려 줘.`;
   // 비서마다 따로 저장하는 값. instructions·claudeUrl·model·docs 는 비서별 '업무 지침 · 연결된 Claude 채팅 · 쓰는 모델 · 참고 문서'
-  const CAST_KEYS = ['name', 'tone', 'image', 'faces', 'size', 'x', 'y', 'flip', 'looks', 'look', 'instructions', 'claudeUrl', 'model', 'docs'];
+  // 캐릭터마다 따로 두는 것. 그림의 크기·자리(size, x, y)는 모든 캐릭터가 같이 쓴다: 그림은 face.js 가 같은 틀에 맞춰 놓으므로, 캐릭터를 바꿔도 같은 자리·같은 크기
+  const CAST_KEYS = ['name', 'tone', 'image', 'faces', 'flip', 'looks', 'look', 'instructions', 'claudeUrl', 'model', 'docs'];
   // 지금 비서의 지침·채팅 주소·모델. 그 비서에 따로 정한 게 없으면 예전에 한 번 정해 둔 공통 값을 씀
   // claude.ai 채팅방에 붙여 넣으면 그 채팅 내용으로 인수인계 문서(.md)를 만들어 주는 프롬프트 (설정 > 비서의 복사 버튼)
   D.HANDOVER_PROMPT = `이 채팅에서 지금까지 나눈 내용 전체를 바탕으로 "인수인계 문서"를 마크다운(.md) 파일로 만들어 줘. 내가 내려받을 수 있게 파일로 줘.
@@ -253,7 +254,7 @@
   // 저장된 캐릭터 꺼내기 (없으면 기본값으로 새로 만듦)
   D.castGet = (t, id) => {
     t.cast = t.cast || {};
-    if (!t.cast[id]) { const p = D.CAST.find((c) => c[0] === id) || [id, id, '']; t.cast[id] = { name: p[1], tone: p[2], image: null, faces: emptyFaces(), size: t.assistant.size, x: t.assistant.x, y: t.assistant.y, flip: t.assistant.flip }; }
+    if (!t.cast[id]) { const p = D.CAST.find((c) => c[0] === id) || [id, id, '']; t.cast[id] = { name: p[1], tone: p[2], image: null, faces: emptyFaces(), flip: t.assistant.flip }; }
     return t.cast[id];
   };
   // zip 에서 꺼낸 그림으로 캐릭터 하나를 통째로 세팅 (이름·말투·표정)

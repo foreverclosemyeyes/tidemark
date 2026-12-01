@@ -48,10 +48,9 @@
     const TL = [14, 6], TR = [w - 2, 0], BR = [w - 14, h], BL = [0, h - 8];
     // 꼬리 끝: 캐릭터 얼굴 쪽 (없으면 왼쪽 아래)
     const br = bub.getBoundingClientRect();
-    const img = document.querySelector('#asst-figure:not([hidden]) img');
+    const f = D.face.rect();
     let target = [-90, h * 0.9];
-    if (img) {
-      const f = img.getBoundingClientRect();
+    if (f) {
       target = [f.left + f.width * 0.5 - br.left, f.top + f.height * 0.72 - br.top]; // 목 쪽
     }
     // 꼬리: 아래쪽 가장자리 왼편에 넓게 붙어서, 목 쪽으로 짧고 굵은 번개 모양

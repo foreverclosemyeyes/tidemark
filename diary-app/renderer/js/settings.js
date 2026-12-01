@@ -455,7 +455,7 @@
       if (assets.length) { commit(); render(); }
     }));
     img.body.append(grid, r,
-      C.slider(ctx, 'assistant.size', '그림 크기', 40, 600, 1, 'px'),
+      C.slider(ctx, 'assistant.size', '그림 크기 (모든 캐릭터 공통)', 40, 600, 1, 'px'),
       C.slider(ctx, 'assistant.outline', '외곽선 두께', 0, 12, 0.5, 'px'),
       C.toggle(ctx, 'assistant.flip', '좌우 뒤집기'),
     );

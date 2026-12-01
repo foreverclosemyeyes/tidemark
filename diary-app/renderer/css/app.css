@@ -667,7 +667,15 @@ body.skin-bubble #asst-text[data-len="mid"] .el-bubble { font-size: clamp(11.5px
 body.skin-bubble #asst-text[data-len="long"] .el-bubble { font-size: clamp(11px, calc(var(--iw) * .021), 17px) !important; line-height: 1.3 !important; }
 /* 사람과 말풍선을 같이 위로 */
 body.layout-bigcal #assistant { align-items: flex-end; min-height: 0; position: relative; margin-bottom: clamp(20px, 5vh, 56px); }
-#asst-figure img.look { width: auto !important; height: 88% !important; max-width: none !important; object-fit: contain; align-self: flex-end; margin: 0 27% 0 auto !important; }
+/* 맞춰 놓기 (face.js 의 place): 그림에서 실제로 보이는 부분이 늘 같은 틀에 오게 함. 캐릭터마다 파일 여백이 달라도 자리·크기가 같아진다.
+   틀 = 칸(정사각형)의 --fr-h 만큼의 키, 바닥은 칸 바닥, 가운데는 왼쪽에서 --fr-cx. 너무 넓은 그림은 --fr-w 폭에 맞춰 줄임.
+   --nw/--nh 그림 크기 · --bw/--bh 보이는 부분의 크기 · --bcx 그 가운데 · --bb 그 바닥 (모두 그림의 픽셀) */
+#asst-figure { --fr-h: .88; --fr-cx: .452; --fr-w: .8; }
+#asst-figure img.fit { position: absolute; max-width: none !important; max-height: none !important; margin: 0 !important; object-fit: fill; align-self: auto;
+  --k: min(calc(var(--fr-h) / var(--bh)), calc(var(--fr-w) / var(--bw)));
+  width: calc(var(--nw) * var(--k) * 100%) !important; height: calc(var(--nh) * var(--k) * 100%) !important;
+  left: calc((var(--fr-cx) - (var(--nw) * (1 - var(--asst-flip)) / 2 + var(--bcx) * var(--asst-flip)) * var(--k)) * 100%);
+  top: calc((1 - var(--bb) * var(--k)) * 100%); }
 /* HIDE: 비서 영역을 통째로 숨김 (나중 규칙의 display 가 hidden 을 덮지 않게) */
 #assistant[hidden] { display: none !important; }
 
