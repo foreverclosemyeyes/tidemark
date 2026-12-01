@@ -251,9 +251,13 @@ function seed() {
   check('흐름 그림이 카드 밖으로 안 넘침', await page.evaluate(() => [...document.querySelectorAll('.flow svg')].every((el) => el.getBoundingClientRect().right <= el.closest('.card').getBoundingClientRect().right + 0.5)));
   await page.click('[data-mode=month]');
   check('월 흐름: 하루가 한 칸', [28, 29, 30, 31].includes(await page.$eval('.flow svg.flow-strip', (el) => Number(el.dataset.n))));
-  const box = await page.$eval('.flow svg.flow-chart', (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top]; });
-  await page.mouse.click(box[0] + 4, box[1] + 30);
+  // 그림의 한 칸을 눌러 본다. 보통은 이 달의 첫 칸(1일). 예시 기록은 어제까지라, 오늘이 1일이면 지난달로 가서 마지막 칸(어제)을 누르고 돌아온다.
+  const firstDay = new Date().getDate() === 1;
+  if (firstDay) await page.click('[data-act=shift][data-step="-1"]');
+  const box = await page.$eval('.flow svg.flow-chart', (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, Number(x.closest('.card').dataset.w), Number(x.dataset.n)]; });
+  await page.mouse.click(box[0] + (firstDay ? box[2] * (box[3] - 0.5) / box[3] : 4), box[1] + 30);
   check('날짜를 누르면 그날 값이 뜸', await page.isVisible('.pickbar') && /기분 \d/.test(await text('.pickbar')));
+  if (firstDay) await page.click('[data-act=shift][data-step="1"]');
   await page.click('[data-mode=half]');
   check('6달 흐름: 26주가 한 주 한 칸씩', (await page.$eval('.flow svg.flow-strip', (el) => Number(el.dataset.n))) === 26 && await page.isDisabled('[data-act=shift][data-step="1"]') && (await text('.segc')).replace(/\s/g, '') === '주1달6달12달');
   await page.click('[data-mode=month]');
@@ -282,7 +286,7 @@ function seed() {
 
   // 5-2. 진료 탭: 다음 진료일, 말할 것, 요약
   await page.click('[data-tab=clinic]');
-  check('진료 화면에는 그래프가 없고 들고 갈 것들만 있음', !(await page.$('#app svg.flow-chart')) && !!(await page.$('#c-next')) && !!(await page.$('#c-note')) && await page.isVisible('.btn[data-act=printSummary]') && !!(await page.$('[data-act=copyAi]')));
+  check('진료 화면에는 그래프가 없고 들고 갈 것들만 있음', !(await page.$('#app svg.flow-chart')) && !!(await page.$('#c-next')) && !!(await page.$('#c-note')) && await page.isVisible('.btn[data-act=pictureSummary]') && !!(await page.$('[data-act=copyAi]')));
   await page.fill('#c-note', '약 먹으면 오후에 졸림'); await page.press('#c-note', 'Enter');
   check('말할 것 추가 (엔터)', (await store()).clinic.notes[0] === '약 먹으면 오후에 졸림' && (await text('#talk')).includes('약 먹으면 오후에 졸림'));
   await page.fill('#c-next', dayAgo(-3));
@@ -509,6 +513,10 @@ function seed() {
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await page.click('#sheet .flowkeys [data-act=sumToggle][data-k=flags]');
   check('숨긴 것을 누르면 다시 나옴', !!(await page.$('#sheet .sec [data-k=flags]')) && (await store()).settings.sumOff.length === 0);
+  // 요약을 그림 한 장으로 (홈 화면 앱에서는 인쇄 화면이 안 떠서 그림으로 저장·공유·인쇄한다)
+  await page.click('#sheet [data-act=pictureSummary]'); await page.waitForSelector('#sheet img.sumimg');
+  const pic = await page.$eval('#sheet img.sumimg', (img) => img.decode().then(() => [img.naturalWidth, img.naturalHeight]));
+  check('요약을 그림으로 만들면 한 장의 그림이 뜨고 저장·공유 단추가 있음', pic[0] === 1520 && pic[1] > 600 && !!(await page.$('#sheet [data-act=pictureShare]')), pic.join('x'));
   await page.click('#sheet [data-act=close]'); await page.waitForTimeout(350);
   // 인쇄용 한 장: 종이 크기에 맞춘 배치가 따로 채워지고, 화면에서는 안 보인다
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));

@@ -80,12 +80,13 @@ export function columns(start, count, span, src) {
 // (의사가 읽을 때 점선이 헷갈린다고 해서 주황·파랑을 넣었다가, 색 대신 흰색·회색으로 나누자고 사용자가 정함, 2026-11-30).
 // tall: 그림을 위아래로 키우고 가로 눈금을 촘촘히 긋는다 (종이용. 종이는 너비가 넓어서 화면과 같은 높이로 그리면 납작해 읽기 어렵다고 함, 2026-11-27).
 // callouts: 기분이 갑자기 내려간 날에 메모가 있으면 그 메모를 짧게 줄여 그래프 위에 화살표와 함께 띄운다 (종이용. 사용자가 요청, 2026-11-27).
-export function sheetHtml({ cols, width, labels = [], guides = [], pick = null, scale = 1, colors = false, tall = false, callouts = false }) {
+// sundays: 일요일인 칸 번호들. 그 칸 가운데에 옅은 세로 줄을 긋는다 (요약용).
+export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [], pick = null, scale = 1, colors = false, tall = false, callouts = false }) {
   const hidden = db.settings.flowOff || [], on = (k) => !hidden.includes(k);
   const n = cols.length, AX = Math.round(22 * scale), W = width - AX, col = W / n, cx = (i) => col * (i + 0.5);
   const fs = (10 * scale).toFixed(1), muted = 'style="fill:var(--muted)"', accent = colors ? 'var(--line1)' : tone('mood', 10) || 'var(--ink)';
   const svg = (h, inner, cls = '') => `<svg${cls ? ` class="${cls}"` : ''} data-n="${n}" width="${width}" height="${h}" viewBox="0 0 ${width} ${h}">${inner}</svg>`;
-  const vlines = (h) => guides.map((i) => `<line x1="${(col * i).toFixed(1)}" x2="${(col * i).toFixed(1)}" y1="0" y2="${h}" style="stroke:var(--line)" stroke-opacity=".6"/>`).join('')
+  const vlines = (h) => sundays.map((i) => `<line x1="${cx(i).toFixed(1)}" x2="${cx(i).toFixed(1)}" y1="0" y2="${h}" style="stroke:var(--line)"/>`).join('') + guides.map((i) => `<line x1="${(col * i).toFixed(1)}" x2="${(col * i).toFixed(1)}" y1="0" y2="${h}" style="stroke:var(--line)" stroke-opacity=".6"/>`).join('')
     + (pick == null ? '' : `<line x1="${cx(pick).toFixed(1)}" x2="${cx(pick).toFixed(1)}" y1="0" y2="${h}" style="stroke:var(--muted)"/>`);
   const grid = (ticks, y) => ticks.map(([v, label]) => `<line x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" style="stroke:var(--line)"/>
     <text x="${W + 6}" y="${(y(v) + 3.5).toFixed(1)}" font-size="${fs}" ${muted}>${label}</text>`).join('');

@@ -18,6 +18,7 @@ import { applyFont, applyTheme, themeQuery } from './theme.js';
 import { aiHtml, clinicData, clinicDays, clinicSince, openAiKey, openLog, summaryText } from './views/clinic.js';
 import { notesListHtml, openNotes } from './views/notes.js';
 import { SLIDERS, cafHead, fxHtml, medsHtml, psychHtml, openRecord, saveEntry, sleepHtml, syncForm } from './views/record.js';
+import { openPicture, summaryPicture } from './views/picture.js';
 import { openSummary, printoutHtml } from './views/printout.js';
 import { openWelcome } from './views/welcome.js';
 import { openSettings } from './views/settings.js';
@@ -41,6 +42,7 @@ function dayEntry() {
   return e;
 }
 
+let picture = null, pictureUrl = '';   // 방금 만든 요약 그림과 그 주소 (pictureSummary)
 let aboutTaps = [];   // 버전 글자를 누른 시각들 (aboutTap)
 
 // 인쇄할 한 장을 지금 기록으로 채운다 (단추를 누를 때와, 브라우저 메뉴로 인쇄할 때). 잠겨 있으면 비워 둔다.
@@ -246,6 +248,16 @@ const actions = {
   clinicNoteDel: (el) => { clinicData().notes.splice(Number(el.dataset.i), 1); save(); render(); },
   // 진료용 요약을 폰 화면에 띄운다 (의사에게 폰으로 보여 줄 때)
   showSummary: () => openSummary(clinicDays(), clinicSince()),
+  // 요약을 그림 한 장으로 만들어 보여 준다 (아이폰 홈 화면 앱에서는 인쇄 화면이 안 떠서, 그림으로 저장·공유·인쇄하게 한다)
+  pictureSummary: async () => {
+    try {
+      picture = await summaryPicture(clinicDays(), clinicSince());
+      if (pictureUrl) URL.revokeObjectURL(pictureUrl);
+      pictureUrl = URL.createObjectURL(picture);
+      openPicture(pictureUrl);
+    } catch (e) { toast(`${T('요약을 만들지 못했어요')} (${VERSION}: ${e.message})`); }
+  },
+  pictureShare: () => { if (picture) giveFile(`tidemark-${today()}.png`, picture, 'image/png'); },
   // 종이용 한 장을 채우고 인쇄 화면을 연다. 채우다가 문제가 생기면 아무 일도 안 일어난 것처럼 보이지 않게 무엇이 문제인지 알린다.
   printSummary: () => {
     try { fillPrintout(); } catch (e) { toast(`${T('요약을 만들지 못했어요')} (${VERSION}: ${e.message})`); return; }

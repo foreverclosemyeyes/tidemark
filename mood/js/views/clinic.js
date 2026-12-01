@@ -8,7 +8,7 @@ import { app, esc, sheet, showSheet } from '../dom.js';
 import { F, T } from '../i18n.js';
 import { IC } from '../icons.js';
 import { REFS_SOURCES } from '../refs.js';
-import { clinicView, ui } from '../state.js';
+import { clinicView, standalone, ui } from '../state.js';
 import { customDefs, db } from '../store.js';
 import { settingsButton } from './settings.js';
 
@@ -139,10 +139,11 @@ export function viewClinic() {
     <div class="seg exp">${lastVisit() ? range('since', T('지난 진료부터')) : ''}${range(1, T('1주'))}${range(2, T('2주'))}${range(4, T('4주'))}</div>
     <button class="btn" data-act="showSummary">${T('요약 보기 · 의사에게 보여 주기')}</button>
     <div class="pair" style="margin-top:10px">
-      <button class="btn gray" data-act="printSummary">${T('PDF · 인쇄')}</button>
+      <button class="btn gray" data-act="pictureSummary">${T('그림으로 저장 · 인쇄')}</button>
       <button class="btn gray" data-act="copySummary">${T('글로 복사')}</button>
     </div>
-    <p class="secnote" style="margin-top:10px">${T('PDF에는 흐름 그림과 위에 적은 것들이 한 장으로 들어가요. “PDF · 인쇄”를 누르면 아이폰 인쇄 화면이 뜨고, 미리보기를 두 손가락으로 벌린 뒤 공유 버튼을 누르면 저장하거나 보낼 수 있어요.')}</p>
+    <p class="secnote" style="margin-top:10px">${T('“그림으로 저장 · 인쇄”는 요약을 그림 한 장으로 만들어요. 사진에 저장하거나, 보내거나, 프린트할 수 있어요.')}
+      ${standalone() ? '' : `<button class="textbtn" data-act="printSummary" style="display:inline;margin:0;padding:0">${T('PDF · 인쇄')}</button>`}</p>
 
     ${changes.map((ch) => `<div class="sec">${F('약을 바꾼 뒤 · {0}', md(parse(ch.date)))}</div>
     <section class="card tbl">${ch.text ? `<div class="tbl-t">${esc(ch.text)}</div>` : ''}${tr(['', T('앞 2주'), F('뒤 {0}일', ch.after)], true)}${ch.rows.map((r) => tr(r)).join('')}</section>`).join('')}

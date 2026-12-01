@@ -13,18 +13,19 @@ import { clinicData, shortDate, summaryRows } from './clinic.js';
 import { columns, flowSource, sheetHtml } from './sheet.js';
 
 const PAGE = 600;   // 종이의 그림 너비 (가로 A4의 왼쪽 단 너비쯤). 그림은 단 너비에 맞춰 늘거나 준다.
-const DAILY = 10;   // 이 날 수까지는 날마다 날짜를 적고, 넘으면 월요일마다 적는다
+const DAILY = 10;   // 이 날 수까지는 날마다 날짜를 적고, 넘으면 일요일마다 적는다
 
-// 두 모양이 같이 쓰는 내용. days: 오늘까지 며칠을 담을지. since: "지난 진료부터"로 뽑을 때 그 진료일 (아니면 ''). width·scale: 그림 너비와 글자 크기 배수.
+// 화면 · 종이 · 그림(picture.js)이 같이 쓰는 내용. days: 오늘까지 며칠을 담을지. since: "지난 진료부터"로 뽑을 때 그 진료일 (아니면 ''). width·scale: 그림 너비와 글자 크기 배수.
 // 돌려주는 것: { period(기간 글), figure(sheetHtml의 결과), talk(말하고 싶은 것들. 숨겼으면 빈 목록), blocks: [[열쇠, 제목, 줄들]] (줄은 [왼쪽, 오른쪽] 또는 [날짜, 글, 'note']),
 //   hidden: [[열쇠, 제목]] (내용은 있는데 사용자가 숨긴 묶음) }
 // 묶음은 요약 화면에서 하나씩 숨길 수 있고(settings.sumOff), 숨긴 것은 종이에도 안 나온다 (요약에서도 끄고 싶은 것을 쉽게 끄게 해 달라고 함, 2026-11-30).
-function parts(days, since, width, scale) {
+export function summaryParts(days, since, width, scale) {
   const s = summary(days), r = summaryRows(s);
-  // 하루가 한 칸. 월요일마다 날짜를 적고 세로 줄을 긋는다 (짧은 기간은 날마다 날짜).
+  // 하루가 한 칸. 일요일마다 날짜를 "11/29 (일)"처럼 적고 세로 줄을 긋는다 (짧은 기간은 날마다 날짜). 요약에는 일요일이 표시돼 있으면 좋겠다고 사용자가 요청 (2026-12-01).
   const cols = columns(s.dates[0], s.dates.length, 1, flowSource());
-  const daily = days <= DAILY, mondays = cols.map((_, i) => i).filter((i) => parse(cols[i].start).getDay() === 1);
-  const labels = (daily ? cols.map((_, i) => i) : mondays).map((i) => [i, shortDate(cols[i].start), daily ? 'mid' : 'left']);
+  const daily = days <= DAILY, sundays = cols.map((_, i) => i).filter((i) => parse(cols[i].start).getDay() === 0);
+  const day = (i) => (parse(cols[i].start).getDay() === 0 ? F('{0} (일)', shortDate(cols[i].start)) : shortDate(cols[i].start));
+  const labels = (daily ? cols.map((_, i) => i) : sundays).map((i) => [i, day(i), 'mid']);
   const count = ([name, n]) => [esc(name), F('{0}일', n)];
   const first = md(parse(s.dates[0])), last = md(parse(s.dates[s.dates.length - 1]));
   const off = db.settings.sumOff || [], talk = clinicData().notes;
@@ -38,17 +39,17 @@ function parts(days, since, width, scale) {
   ].filter(([, , rows]) => rows.length);
   return {
     period: `${since ? F('지난 진료 {0} → 오늘 {1}', first, last) : `${first} – ${last}`} · ${F('기록 {0}일 / {1}일', s.got.length, s.dates.length)}`,
-    figure: sheetHtml({ cols, width, scale, labels, guides: daily ? [] : mondays.filter(Boolean), colors: true, tall: true, callouts: true }),
+    figure: sheetHtml({ cols, width, scale, labels, sundays, colors: true, tall: true, callouts: true }),
     talk: off.includes('talk') ? [] : talk,
     blocks: all.filter(([k]) => !off.includes(k)),
     hidden: [...(talk.length ? [['talk', T('진료 때 말하고 싶은 것')]] : []), ...all.map(([k, title]) => [k, title])].filter(([k]) => off.includes(k)),
   };
 }
-const footText = () => `${T('본인이 휴대폰에 날마다 직접 적은 기록이에요 · 위아래로 같은 자리가 같은 날 · 증상은 높이 솟을수록 심했던 날')} · ${F('증상은 {0}~{1} 다섯 단계로 적은 것', LEVELS[0], LEVELS[4])}. ${DISCLAIMER}`;
+export const footText = () => `${T('본인이 휴대폰에 날마다 직접 적은 기록이에요 · 위아래로 같은 자리가 같은 날 · 증상은 높이 솟을수록 심했던 날')} · ${F('증상은 {0}~{1} 다섯 단계로 적은 것', LEVELS[0], LEVELS[4])}. ${DISCLAIMER}`;
 
 // 종이·PDF용: 가로 A4에 왼쪽 그림, 오른쪽 글
 export function printoutHtml(days, since) {
-  const p = parts(days, since, PAGE, 1);
+  const p = summaryParts(days, since, PAGE, 1);
   const block = ([, title, rows]) => `<section class="po-block"><h3>${title}</h3>${rows.map(([a, b, kind]) => (kind === 'note'
     ? `<div class="po-line"><small>${a}</small>${b}</div>` : `<div class="po-row"><span>${a}</span><span>${b}</span></div>`)).join('')}</section>`;
   return `
@@ -68,7 +69,7 @@ export function printoutHtml(days, since) {
 // 보여 주기 전에 필요 없는 것을 여기서 바로 끈다: 그림 위의 딱지를 누르면 그 선·줄이 꺼지고(흐름 탭과 같은 설정), 묶음 제목 옆의 "숨기기"를 누르면 그 묶음이 빠진다.
 // 숨긴 묶음은 맨 아래에 이름이 남아서 누르면 다시 나온다.
 export function openSummary(days, since) {
-  const scale = fontScale(), p = parts(days, since, Math.max(200, Math.min(sheet.clientWidth || window.innerWidth, 480) - 32 - 32), scale);
+  const scale = fontScale(), p = summaryParts(days, since, Math.max(200, Math.min(sheet.clientWidth || window.innerWidth, 480) - 32 - 32), scale);
   const hide = (k) => `<button type="button" class="hide" data-act="sumToggle" data-k="${k}">${T('숨기기')}</button>`;
   const block = ([k, title, rows]) => `<div class="sec">${title}${hide(k)}</div><section class="card list">${rows.map(([a, b, kind]) => (kind === 'note'
     ? `<div class="li say note"><small>${a}</small>${b}</div>` : `<div class="li"><span class="lk">${a}</span><span class="lv">${b}</span></div>`)).join('')}</section>`;
@@ -76,7 +77,7 @@ export function openSummary(days, since) {
     <div class="sheet-top">
       <button class="txt" data-act="close">${T('닫기')}</button>
       <div class="st"><b>${T('진료용 요약')}</b></div>
-      <button class="txt" data-act="printSummary">PDF</button>
+      <button class="txt" data-act="pictureSummary">${T('그림')}</button>
     </div>
     <p class="secnote top-note">${p.period}</p>
     ${p.talk.length ? `<div class="sec">${T('진료 때 말하고 싶은 것')}${hide('talk')}</div><section class="card list">${p.talk.map((x, i) => `<div class="li say"><b>${i + 1}.</b> ${esc(x)}</div>`).join('')}</section>` : ''}
