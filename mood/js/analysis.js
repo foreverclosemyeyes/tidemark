@@ -1,5 +1,5 @@
 // 초기 신호 · 인사이트 · 진료용 요약 계산 (전부 이 폰 안에서)
-import { SIGNS, cafMg, customText, drinkText, fxName, fxNames, psyName, psyNames } from './constants.js';
+import { SIGNS, cafMg, customText, drinkText, fxName, fxNames, psyName, psyNames, signed } from './constants.js';
 import { addDays, durText, md, parse, today } from './dates.js';
 import { F, T } from './i18n.js';
 import { aided, medsFor, medsText } from './meds.js';
@@ -216,7 +216,7 @@ export function recentState(entries = db.entries) {
 export function medChanges() {
   const t = today(), log = (db.clinic && db.clinic.log) || [];
   const pick = (from, to) => Object.keys(db.entries).filter((k) => k >= from && k <= to).map((k) => db.entries[k]);
-  const dur = (m) => durText(Math.round(m)), num = (x) => x.toFixed(1);
+  const dur = (m) => durText(Math.round(m));
   const cell = (list, key, fmt) => { const v = list.map((e) => e[key]).filter((x) => x != null); return v.length ? fmt(avg(v)) : '–'; };
   const count = (list, test) => F('{0}일 중 {1}일', list.length, list.filter(test).length);
   return log.filter((x) => x.kind === 'med' && x.date <= t).map((x) => {
@@ -224,7 +224,7 @@ export function medChanges() {
     if (b.length < 4 || a.length < 4) return null;
     return {
       date: x.date, text: x.text, after: a.length,
-      rows: [[T('기분'), cell(b, 'mood', num), cell(a, 'mood', num)], [T('에너지'), cell(b, 'energy', num), cell(a, 'energy', num)], [T('잠'), cell(b, 'sleepMin', dur), cell(a, 'sleepMin', dur)],
+      rows: [[T('기분'), cell(b, 'mood', signed), cell(a, 'mood', signed)], [T('에너지'), cell(b, 'energy', signed), cell(a, 'energy', signed)], [T('잠'), cell(b, 'sleepMin', dur), cell(a, 'sleepMin', dur)],
         [T('스트레스가 보통 이상'), count(b, (e) => e.stress >= 2), count(a, (e) => e.stress >= 2)], [T('불안이 보통 이상'), count(b, (e) => e.anx >= 2), count(a, (e) => e.anx >= 2)]],
     };
   }).filter(Boolean).reverse();
@@ -240,13 +240,13 @@ export function recordText(days) {
     if (!e) { if (meds) lines.push(`${d} | (기록 없음) | 약: ${meds}`); continue; }
     const signs = SIGNS.filter(([k]) => e.signs && e.signs[k]).map(([, l]) => l).join(', ');
     const val = (label, v, unit) => (v == null ? '' : `${label} ${v}${unit || ''}`);   // 안 적은 항목은 줄에서 뺀다
-    lines.push([d, val('기분', e.mood), val('에너지', e.energy), val('자신감', e.conf), val('높은 기분 때문에 생활이 달라짐', e.impact == null ? null : ['아니요', '조금', '많이'][e.impact]), val('스트레스', e.stress, '/4'), val('우울', e.dep, '/4'), val('불안', e.anx, '/4'), val('공황', e.panic, '번'), psyNames(e.psych).length ? `정신병적 증상: ${psyNames(e.psych).join(', ')}` : val('정신병적 증상', e.psy, '/4'), val('죽고 싶은 생각', e.si, '/4'),
+    lines.push([d, val('기분', e.mood == null ? null : signed(e.mood)), val('에너지', e.energy == null ? null : signed(e.energy)), val('자신감', e.conf == null ? null : signed(e.conf)), val('높은 기분 때문에 생활이 달라짐', e.impact == null ? null : ['아니요', '조금', '많이'][e.impact]), val('스트레스', e.stress, '/4'), val('우울', e.dep, '/4'), val('불안', e.anx, '/4'), val('공황', e.panic, '번'), psyNames(e.psych).length ? `정신병적 증상: ${psyNames(e.psych).join(', ')}` : val('정신병적 증상', e.psy, '/4'), val('죽고 싶은 생각', e.si, '/4'),
       e.sleepMin != null ? `수면 ${Math.floor(e.sleepMin / 60)}시간 ${e.sleepMin % 60}분${aided(e) ? '(전날 안정제·수면제 복용)' : ''}` : '', e.tired ? '기상 시 피곤' : '', e.period ? '생리 중' : '',
       e.appetite != null ? `식욕 ${e.appetite}` : '', e.drinks ? `카페인 약 ${cafMg(e.drinks)}mg(${drinkText(e.drinks) || '없음'})` : e.caffeine != null ? `카페인 ${e.caffeine}/10` : '', `약: ${meds || '없음'}`, fxNames(e.fx).length ? `부작용: ${fxNames(e.fx).join(', ')}` : '', ...(e.custom ? customDefs().map((c) => (customText(c, e.custom[c.id]) ? `${c.name}: ${customText(c, e.custom[c.id])}` : '')) : []), signs ? `체크: ${signs}` : '', e.note ? `메모: ${e.note}` : '']
       .filter(Boolean).join(' | '));
   }
   const log = ((db.clinic || {}).log || []).filter((x) => x.date > addDays(t, -days)).map((x) => `${x.date} | ${x.kind === 'med' ? '약 변경' : '진료'} | ${x.text || ''}`);
-  return `(기분·에너지·자신감·식욕·카페인은 0~10, 스트레스·불안·죽고 싶은 생각은 0~4, 날마다 한 줄. 적지 않은 항목은 빠져 있음)
+  return `(기분·에너지·자신감은 −5~+5이고 0이 평소, 식욕·카페인은 0~10, 스트레스·불안·죽고 싶은 생각은 0~4, 날마다 한 줄. 적지 않은 항목은 빠져 있음)
 
 [날마다의 기록]
 ${lines.join('\n') || '(기록 없음)'}${log.length ? `\n\n[진료 · 약 변경 기록]\n${log.join('\n')}` : ''}`;

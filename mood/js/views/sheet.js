@@ -2,7 +2,7 @@
 // 흐름 화면(주·월·3달·년)과 종이용 요약이 이 그림 하나를 같이 쓴다.
 // 항목마다 그래프가 따로 있고 진료 탭에 또 다른 그림이 있던 것이 보기 불편하다고 해서 하나로 모았다 (사용자가 정함, 2026-11-25).
 // 약은 그림에 그리지 않는다 (안 먹은 날은 요약의 글에 날짜로 나온다), 증상 띠는 그 기간에 있었던 것만 (스트레스·불안은 늘). 그려진 선과 띠는 하나씩 끌 수 있다.
-import { SYMPTOMS, customLevel } from '../constants.js';
+import { MID, SYMPTOMS, customLevel, signed } from '../constants.js';
 import { addDays } from '../dates.js';
 import { esc } from '../dom.js';
 import { T } from '../i18n.js';
@@ -92,7 +92,7 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
   };
   const xText = (y) => labels.map(([i, text, at]) => `<text x="${(at === 'mid' ? cx(i) : col * i).toFixed(1)}" y="${y}" font-size="${fs}"${at === 'mid' ? ' text-anchor="middle"' : ''} ${muted}>${text}</text>`).join('');
 
-  // 1. 기분·에너지·자신감 (0~10). 약을 바꾼 날과 진료일은 세로선.
+  // 1. 기분·에너지·자신감. 눈금은 −5~+5로 적고(저장 값 0~10의 가운데가 0), 0인 가로줄은 조금 진하게 그어 위아래가 바로 보이게 한다. 약을 바꾼 날과 진료일은 세로선.
   const H = tall ? 196 : 120, yS = (v) => 6 + (1 - v / 10) * (H - 12);
   const anyLog = cols.some((c) => c.log.length);
   // 색으로 그릴 때도 굵기는 다르게 둔다 (흑백으로 뽑아도 기분 선이 구분되게)
@@ -133,7 +133,7 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
     return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + 5).toFixed(1)}" y2="${(bandTop + row * rowH + 1).toFixed(1)}" stroke-width="0.8" stroke-dasharray="2 2.5" style="stroke:var(--muted)"/>
       <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" stroke-width="1.6" style="fill:${accent};stroke:var(--bg)"/>`;
   }).join('') + placed.map(({ tx, row, text }) => `<text class="flow-note" x="${tx.toFixed(1)}" y="${(bandTop + row * rowH + fsn + 1).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" stroke-width="3.5" stroke-linejoin="round" style="fill:var(--text);stroke:var(--bg);paint-order:stroke">${esc(text)}</text>`).join('');
-  const chart = !shown.length ? '' : svg(H + 6 + band, `${vlines(H)}${grid((tall ? [0, 2, 4, 6, 8, 10] : [0, 5, 10]).map((v) => [v, String(v)]), yS)}${marks}
+  const chart = !shown.length ? '' : svg(H + 6 + band, `${vlines(H)}${grid((tall ? [1, 3, 5, 7, 9] : [0, 5, 10]).map((v) => [v, signed(v)]), yS)}<line class="flow-zero" x1="0" x2="${W}" y1="${yS(MID).toFixed(1)}" y2="${yS(MID).toFixed(1)}" style="stroke:var(--faint)"/>${marks}
     ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${impacts}${notes}`, 'flow-chart');
 
   // 2. 잠 (0~12시간)

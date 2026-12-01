@@ -1,7 +1,7 @@
 // 기록 화면
 // 한 번에 다 적지 않아도 된다: 만진 항목만 저장되고, 안 만진 항목은 빈 값(null)으로 남는다.
 // 아침에 수면만 적고 밤에 기분을 적는 식으로 같은 날을 여러 번 열어 이어 적을 수 있다.
-import { DRINKS, IMPACT, LEVELS, PSYCH, SIDE_EFFECTS, SIGNS, SYMPTOMS, cafMg, cafScore, isHigh, nameOf, onlyOn } from '../constants.js';
+import { DRINKS, IMPACT, LEVELS, PSYCH, SIDE_EFFECTS, SIGNS, SYMPTOMS, cafMg, cafScore, isHigh, nameOf, onlyOn, signed } from '../constants.js';
 import { durText, longDate, sleepMinutes } from '../dates.js';
 import { $, closeSheet, esc, sheet, showSheet, toast } from '../dom.js';
 import { F, T } from '../i18n.js';
@@ -14,6 +14,7 @@ import { tone } from '../theme.js';
 
 // 0~10 슬라이더 항목. 처음에는 비어 있고(null), 슬라이더를 만지면 값이 생긴다.
 export const SLIDERS = ['mood', 'energy', 'conf', 'appetite'];
+const CENTERED = ['mood', 'energy', 'conf'];   // 화면에 −5~+5로 보이는 것 (constants.js의 signed)
 const SLIDER_START = 5;   // 빈 항목의 손잡이가 놓여 있는 자리
 
 // ---------- 초안 ----------
@@ -204,7 +205,7 @@ export function syncForm() {
   SLIDERS.forEach((k) => {
     const v = d[k], input = $(`#f-${k}`), col = tone(k, v);
     if (!input) return;
-    $(`#v-${k}`).textContent = v == null ? '' : v;
+    $(`#v-${k}`).textContent = v == null ? '' : CENTERED.includes(k) ? signed(v) : v;
     $(`#n-${k}`).textContent = v == null ? T('기록 없음') : nameOf(k, v);
     $(`#n-${k}`).classList.toggle('unset', v == null);
     input.classList.toggle('unset', v == null);

@@ -2,7 +2,7 @@
 // 그래프는 여기에 두지 않는다: 흐름 탭의 한 장(sheet.js)과 겹쳐서, 화면에서는 흐름에서 보고 PDF에만 같은 그림이 들어간다 (사용자가 정함, 2026-11-25).
 import { aiKey, aiResult } from '../ai.js';
 import { medChanges, recentState, summary } from '../analysis.js';
-import { DISCLAIMER, LEVELS, customText } from '../constants.js';
+import { DISCLAIMER, LEVELS, customText, signed } from '../constants.js';
 import { durText, md, parse, today } from '../dates.js';
 import { app, esc, sheet, showSheet } from '../dom.js';
 import { F, T } from '../i18n.js';
@@ -37,7 +37,6 @@ export const clinicSince = () => (clinicPick() === 'since' && 1 - daysUntil(last
 export const shortDate = (s) => { const d = parse(s); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const dateList = (list) => list.map(shortDate).join(', ');
 const daysUntil = (date) => Math.round((parse(date) - parse(today())) / 86400000);
-const one = (x) => (Math.round(x * 10) / 10).toFixed(1);
 
 function nextText() {
   const { next } = clinicData();
@@ -48,8 +47,7 @@ function nextText() {
 
 // 요약에 들어갈 줄들: [이름, 내용]. 화면과 복사용 글이 같은 줄을 쓴다.
 export function summaryRows(s) {
-  const range = (st, fmt) => (st ? `${fmt(st.avg)} (${fmt(st.min)}–${fmt(st.max)})` : T('기록 없음'));
-  const num = (x) => (Number.isInteger(x) ? String(x) : one(x));
+  const range = (st, fmt) => (st ? `${fmt(st.avg)} (${fmt(st.min)} ~ ${fmt(st.max)})` : T('기록 없음'));
   const dur = (m) => durText(Math.round(m));
   const flags = [
     [T('높은 기분으로 생활이 달라진 날'), s.impact],
@@ -58,7 +56,7 @@ export function summaryRows(s) {
   ].filter(([, list]) => list.length).map(([name, list]) => [name, `${F('{0}일', list.length)} · ${dateList(list)}`]);
   if (s.panic.length) flags.splice(2, 0, [T('공황'), `${F('{0}번', s.panic.reduce((a, [, c]) => a + c, 0))} · ${s.panic.map(([d, c]) => `${shortDate(d)}${c > 1 ? `(${c})` : ''}`).join(', ')}`]);
   return {
-    averages: [[T('기분'), range(s.mood, num)], [T('에너지'), range(s.energy, num)], [T('자신감'), range(s.conf, num)], [T('수면'), range(s.sleep, dur)]],
+    averages: [[T('기분'), range(s.mood, signed)], [T('에너지'), range(s.energy, signed)], [T('자신감'), range(s.conf, signed)], [T('수면'), range(s.sleep, dur)]],
     flags,
     signs: s.signs.map(([label, c]) => [label, F('{0}일', c)]),
     meds: s.meds.map(([m, c, missed]) => [`${m.name}${m.dose ? ` ${m.dose}` : ''}`, F('{0}일 중 {1}일', s.dates.length, c) + (missed.length ? ` · ${F('안 먹은 날 {0}', dateList(missed))}` : '')]),

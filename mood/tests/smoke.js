@@ -106,7 +106,7 @@ function seed() {
   await page.fill('#f-mood', '8');
   check('기분 7 이상이면 체크리스트 표시', await page.isVisible('#signs'));
   await page.click('[data-field=impact] [data-v="2"]');   // 이 기분 때문에 평소 하던 일이 달라졌나요? → 많이
-  check('기분 값에 이름이 붙음', (await text('#n-mood')) === '신남');
+  check('기분 값에 이름이 붙고, 숫자는 가운데가 0인 눈금으로 보임 (8 → +3)', (await text('#n-mood')) === '신남' && (await text('#v-mood')) === '+3');
   await page.click('[data-sign=racing]');
   await page.click('[data-field=stress] [data-v="3"]');
   await page.click('[data-act=sleepOn]');
@@ -129,7 +129,7 @@ function seed() {
   check('안 만진 항목은 빈 값으로 남음', e.energy === null && e.conf === null && e.appetite === null && e.si === null && e.anx === null, JSON.stringify(e));
   check('약을 체크하면 시각이 찍힘', /^\d\d:\d\d$/.test(e.meds[0].at), JSON.stringify(e.meds));
   check('메모는 여러 줄, 글자 그대로 표시', e.note === '<b>메모</b>\n둘째 줄' && (await page.$$('#app b >> text=메모')).length === 0 && (await text('#app .note')).includes('<b>메모</b>'));
-  check('오늘 타일에 이름 표시', (await text('.tile .word')) === '신남');
+  check('오늘 타일에 이름 표시, 숫자는 +3으로 보이고 저장 값은 8 그대로', (await text('.tile .word')) === '신남' && (await text('.tile .tl')).includes('+3') && e.mood === 8);
 
   // 3. 오늘 화면에서 약 체크: 하루에 여러 번, 시각만 지우기, 기록 지우기
   await page.click('#app [data-act=doseAdd]');
@@ -256,7 +256,7 @@ function seed() {
   if (firstDay) await page.click('[data-act=shift][data-step="-1"]');
   const box = await page.$eval('.flow svg.flow-chart', (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, Number(x.closest('.card').dataset.w), Number(x.dataset.n)]; });
   await page.mouse.click(box[0] + (firstDay ? box[2] * (box[3] - 0.5) / box[3] : 4), box[1] + 30);
-  check('날짜를 누르면 그날 값이 뜸', await page.isVisible('.pickbar') && /기분 \d/.test(await text('.pickbar')));
+  check('날짜를 누르면 그날 값이 뜸', await page.isVisible('.pickbar') && /기분 [+−]?\d/.test(await text('.pickbar')));
   if (firstDay) await page.click('[data-act=shift][data-step="1"]');
   await page.click('[data-mode=half]');
   check('6달 흐름: 26주가 한 주 한 칸씩', (await page.$eval('.flow svg.flow-strip', (el) => Number(el.dataset.n))) === 26 && await page.isDisabled('[data-act=shift][data-step="1"]') && (await text('.segc')).replace(/\s/g, '') === '주1달6달12달');

@@ -1,6 +1,6 @@
 // 흐름 화면: 고른 기간(주 / 1달 / 6달 / 12달)을 한 장으로 본다. 그림은 sheet.js가 그린다.
 // 예전에는 항목마다 그래프 카드가 따로 있었고 달력도 있었는데, 길게 내려야 하고 서로 견줄 수 없어서 한 장으로 바꿨다 (사용자가 정함, 2026-11-25).
-import { DISCLAIMER } from '../constants.js';
+import { DISCLAIMER, signed } from '../constants.js';
 import { WD, addDays, ds, durText, longDate, md, monthTitle, parse, today, weekStart } from '../dates.js';
 import { app } from '../dom.js';
 import { EN, F, T } from '../i18n.js';
@@ -49,7 +49,7 @@ export function viewTrend() {
   const guides = byWeek ? cols.map((_, i) => i).filter(newMonth) : [];
   // 날짜를 눌러 그날 값을 보는 것은 하루가 한 칸인 보기에서만
   const pick = byWeek ? null : trend.pick, pickDate = pick == null ? null : cols[pick].start, pickE = pickDate ? src.entries[pickDate] : null;
-  const pickText = !pickE ? '' : [pickE.mood != null && itemOn('mood') ? `${T('기분')} ${pickE.mood}` : '', pickE.energy != null && itemOn('energy') ? `${T('에너지')} ${pickE.energy}` : '',
+  const pickText = !pickE ? '' : [pickE.mood != null && itemOn('mood') ? `${T('기분')} ${signed(pickE.mood)}` : '', pickE.energy != null && itemOn('energy') ? `${T('에너지')} ${signed(pickE.energy)}` : '',
     pickE.sleepMin != null && itemOn('sleep') ? durText(pickE.sleepMin) : ''].filter(Boolean).join(' · ');
   const title = mode === 'week' ? `${md(sD)} – ${md(eD)}` : mode === 'month' ? monthTitle(sD) : `${ym(sD)} – ${ym(eD)}`;
   const foot = `${byWeek ? T('한 칸이 한 주예요. 선은 그 주의 평균이고, 증상은 높이 솟을수록 심했던 주예요. 아래 숫자는 달이에요.')

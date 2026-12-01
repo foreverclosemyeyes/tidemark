@@ -1,5 +1,5 @@
 // 오늘 화면
-import { DISCLAIMER, HELPLINE, LEVELS, SIGNS, SI_CARE_FROM, SYMPTOMS, cafMg, customText, drinkText, fxNames, nameOf, psyNames } from '../constants.js';
+import { DISCLAIMER, HELPLINE, LEVELS, SIGNS, SI_CARE_FROM, SYMPTOMS, cafMg, customText, drinkText, fxNames, nameOf, psyNames, signed } from '../constants.js';
 import { WD, addDays, durText, longDate, parse, today, weekStart } from '../dates.js';
 import { app, esc } from '../dom.js';
 import { backupDue, daysSinceBackup } from '../files.js';
@@ -23,7 +23,7 @@ export function viewToday() {
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(ws, i), en = db.entries[d], dt = parse(d);
     return `<button class="cday${d === sel ? ' sel' : ''}${d === t ? ' now' : ''}" data-act="pick" data-date="${d}" ${d > t ? 'disabled' : ''}
-      aria-label="${longDate(d)}, ${en ? `${T('기분')} ${en.mood == null ? '–' : en.mood}` : T('기록 없음')}">
+      aria-label="${longDate(d)}, ${en ? `${T('기분')} ${en.mood == null ? '–' : signed(en.mood)}` : T('기록 없음')}">
       <span class="cw">${WD()[dt.getDay()]}</span><span class="cdot${en && en.mood == null ? ' part' : ''}" ${en && en.mood != null ? `style="${moodFill(en.mood)}"` : ''}>${dt.getDate()}</span></button>`;
   }).join('');
 
@@ -70,10 +70,11 @@ export const level = (pos) => {
 };
 // 타일을 누르면 기록 화면의 그 항목으로 바로 간다. 아직 안 적은 항목도 칸은 그대로 있고 '기록 없음'으로 보인다.
 // 네 칸의 높이가 늘 같도록 덧붙이는 말(수면의 "평소 −34분")은 줄을 더하지 않고 오른쪽 위 숫자 자리에 적는다.
-export const tile = (focus, label, word, num, pos, color) => `<button class="tile" data-act="record" data-focus="${focus}"${color ? ` style="--tone:${color}"` : ''}>
-  <div class="tl"><span>${label}</span><span${typeof num === 'string' ? ' class="sub"' : ''}>${num == null ? '' : num}</span></div>
+// num: 오른쪽 위의 숫자나 글. sub: 그것이 숫자가 아니라 덧붙이는 글이면 true (작고 옅게)
+export const tile = (focus, label, word, num, pos, color, sub) => `<button class="tile" data-act="record" data-focus="${focus}"${color ? ` style="--tone:${color}"` : ''}>
+  <div class="tl"><span>${label}</span><span${sub ? ' class="sub"' : ''}>${num == null ? '' : num}</span></div>
   <div class="word${word ? '' : ' unset'}">${word || T('기록 없음')}</div>${pos == null ? '' : level(pos)}</button>`;
-const scoreTile = (key, label, v) => tile(key, label, nameOf(key, v), v, v == null ? null : v / 10, tone(key, v));
+const scoreTile = (key, label, v) => tile(key, label, nameOf(key, v), v == null ? null : signed(v), v == null ? null : v / 10, tone(key, v));
 export const bars = (v) => `<span class="bars">${[1, 2, 3, 4].map((i) => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}</span>`;
 
 export function medCard(date) {
@@ -99,7 +100,7 @@ export function tilesHtml(e) {
   // 설정에서 꺼 둔 항목은 칸을 만들지 않는다
   const tiles = [
     ['mood', () => scoreTile('mood', T('기분'), e.mood)], ['energy', () => scoreTile('energy', T('에너지'), e.energy)],
-    ['conf', () => scoreTile('conf', T('자신감'), e.conf)], ['sleep', () => tile('sleep', T('수면'), sleepBig, sub || null, pos)],
+    ['conf', () => scoreTile('conf', T('자신감'), e.conf)], ['sleep', () => tile('sleep', T('수면'), sleepBig, sub || null, pos, '', true)],
   ].filter(([k]) => itemOn(k)).map(([, html]) => html()).join('');
   return tiles ? `<div class="tiles">${tiles}</div>` : '';
 }

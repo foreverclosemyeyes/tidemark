@@ -60,6 +60,15 @@ export const SIGNS = [
 // 신난 것과 경조증 쪽을 기분 숫자만으로는 가를 수 없어서, 기분이 얼마나 좋았는지가 아니라 생활이 얼마나 흐트러졌는지로 단계를 매기는
 // NIMH 라이프 차트(NIMH-LCM)의 방식을 가져왔다 (사용자가 정함, 2026-11-30). 라이프 차트는 네 단계지만 날마다 고르기 쉽게 셋으로 줄였다 (줄인 것은 내가 정함).
 export const IMPACT = [T('아니요'), T('조금'), T('많이')];
+// 기분·에너지·자신감은 0~10으로 저장하지만 화면에는 −5~+5로 보여 준다: 가운데(5)가 평소이고 0으로 보인다 (사용자가 정함, 2026-12-01).
+// 조울 기록 도구들이 가운데가 0인 눈금을 쓰고(NIMH 라이프 차트는 −4~+4), 숫자만 봐도 뜬 것인지 가라앉은 것인지 보이기 때문이다.
+// 저장 값은 바꾸지 않는다 (예전 기록·백업 그대로). 보여 줄 때만 signed()로 바꾼다. 식욕·카페인·내 항목은 양을 재는 것이라 0~10 그대로.
+export const MID = 5;
+// 저장 값(0~10, 평균이면 소수)을 화면에 보일 글로: 8 → "+3", 5 → "0", 2 → "−3", 6.25 → "+1.3"
+export function signed(v) {
+  const x = Math.round((v - MID) * 10) / 10, text = Number.isInteger(x) ? String(Math.abs(x)) : Math.abs(x).toFixed(1);
+  return x > 0 ? `+${text}` : x < 0 ? `−${text}` : '0';
+}
 // 0~10 각 숫자에 붙는 이름
 export const NAMES = EN ? {
   mood: ['Very low', 'Low', 'Down', 'A bit down', 'Slightly flat', 'Neutral', 'Slightly good', 'Good', 'Elevated', 'Very elevated', 'Extremely elevated'],
