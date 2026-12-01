@@ -368,6 +368,11 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
 .show .flowkeys { margin: 20px 4px 8px; }
 .show .sec { display: flex; justify-content: space-between; align-items: baseline; }
 .show .sec .hide { color: var(--faint); font-size: calc(12px * var(--fs, 1.12)); padding: 2px 0 2px 12px; }
+.show .notekeys { margin-top: 10px; }
+.show .notekeys .li { justify-content: flex-start; gap: 10px; padding-top: 10px; padding-bottom: 10px; min-height: 0; font-size: calc(14px * var(--fs, 1.12)); }
+.show .notekeys b { flex: none; width: 20px; height: 20px; border: 1px solid var(--muted); border-radius: 50%; font-size: 11.5px; font-weight: 600; line-height: 18px; text-align: center; }
+.show .notekeys .li .lk { flex: 1; max-width: none; }
+.show .notekeys .li .lv { flex: none; color: var(--muted); }
 .show .li { align-items: flex-start; }
 .show .li .lk { flex: none; max-width: 45%; }
 .show .li .lv { text-align: right; }
@@ -405,6 +410,10 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
   .po-figs svg + svg { margin-top: 14px; }
   #printout .yrow { margin-top: 9px; }
   #printout .yrow span { margin-bottom: 3px; font-size: 10px; }
+  .po-notes { margin-top: 8px; font-size: 10.5px; }
+  .po-notes div { padding: 1.5px 0; }
+  .po-notes b { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border: 1px solid var(--muted); border-radius: 50%; font-size: 8.5px; font-weight: 600; line-height: 13px; text-align: center; }
+  .po-notes small { display: inline-block; min-width: 34px; color: var(--muted); font-size: 10px; }
   .po-figs svg, .po-block { break-inside: avoid; }
   .po-block { margin: 0 0 13px; }
   .po-block h3 { padding-bottom: 5px; border-bottom: 1px solid var(--line); }

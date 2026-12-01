@@ -73,13 +73,14 @@ export function columns(start, count, span, src) {
 
 // cols: columns()가 준 칸들. width: 그림 전체 너비. labels: 아래에 적을 글 [[칸 번호, 글, 'mid'(칸 가운데) | 'left'(칸 왼쪽 끝)], …].
 // guides: 세로 줄을 그을 칸 번호들 (주나 달이 바뀌는 자리). pick: 고른 칸 (없으면 null). scale: 글자 크기 배수.
+// (callouts를 켰으면 notes: [{ n(그림에 찍힌 번호), date, text }] 도 같이 돌려준다. 번호의 풀이로 그림 아래에 적는다.)
 // 돌려주는 것: { keys: 무엇이 그려져 있는지 알려 주는 딱지들 (누르면 그 선·띠가 꺼지고 켜진다. 꺼 둔 것은 settings.flowOff에 남는다), body: 그림 }
 // 처음에는 전부 켜져 있고, 필요 없는 것을 사용자가 끈다 (사용자가 정함, 2026-11-25). 설정에서 꺼 둔 기록 항목은 딱지도 없다.
 // colors: 요약용. 기분은 색이 있는 굵은 선, 에너지는 밝은 회색 가는 실선, 자신감은 더 옅은 회색 가는 실선으로 그린다. 점선은 쓰지 않는다
 // (에너지를 흰색으로 했더니 기분보다 흰 선이 더 눈에 띈다고 해서 둘 다 회색으로 낮췄다, 2026-11-30)
 // (의사가 읽을 때 점선이 헷갈린다고 해서 주황·파랑을 넣었다가, 색 대신 흰색·회색으로 나누자고 사용자가 정함, 2026-11-30).
 // tall: 그림을 위아래로 키우고 가로 눈금을 촘촘히 긋는다 (종이용. 종이는 너비가 넓어서 화면과 같은 높이로 그리면 납작해 읽기 어렵다고 함, 2026-11-27).
-// callouts: 기분이 갑자기 내려간 날에 메모가 있으면 그 메모를 짧게 줄여 그래프 위에 화살표와 함께 띄운다 (종이용. 사용자가 요청, 2026-11-27).
+// callouts: 기분이 갑자기 내려가거나 올라간 날에 메모가 있으면 그 점 옆에 번호를 찍는다 (요약용. 사용자가 요청, 2026-11-27 · 올라간 날도 2026-12-01).
 // sundays: 일요일인 칸 번호들. 그 칸 가운데에 옅은 세로 줄을 긋는다 (요약용).
 export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [], pick = null, scale = 1, colors = false, tall = false, callouts = false }) {
   const hidden = db.settings.flowOff || [], on = (k) => !hidden.includes(k);
@@ -114,24 +115,24 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
   const anyImpact = itemOn('mood') && cols.some((c) => c.impact && c.mood != null);
   const impacts = !anyImpact || !on('impact') || !shown.some(([k]) => k === 'mood') ? '' : cols.map((c, i) => (c.impact && c.mood != null
     ? `<circle class="flow-impact" cx="${cx(i).toFixed(1)}" cy="${yS(c.mood).toFixed(1)}" r="${c.impact > 1 ? 6.2 : 4.4}" stroke-width="2.2" style="stroke:${c.impact > 1 ? 'var(--bg)' : accent};fill:${c.impact > 1 ? accent : 'var(--bg)'}"/>` : '')).join('');
-  // 기분이 갑자기 내려간 날의 메모. "갑자기"는 앞의 기록(사흘 안)보다 DROP 이상 낮아진 날로 본다 (근거 없이 내가 정한 기준).
-  // 많이 내려간 날부터 MAX_NOTES개까지, 서로 겹치지 않는 것만 띄운다. 글은 메모의 첫 마디만 짧게.
-  const DROP = 2, MAX_NOTES = 4, NOTE_LEN = 14;
-  const brief = (note) => { const s = note.split(/[.\n!?,·]/)[0].trim(); return s.length > NOTE_LEN ? `${s.slice(0, NOTE_LEN - 1)}…` : s; };
-  const drops = !callouts || !shown.some(([k]) => k === 'mood') ? [] : cols.map((c, i) => {
+  // 기분이 갑자기 달라진 날의 메모. "갑자기"는 앞의 기록(사흘 안)보다 JUMP 이상 내려가거나 올라간 날로 본다 (근거 없이 내가 정한 기준).
+  // 그 점 옆에 번호만 찍고, 글은 그림 밖(돌려주는 notes)에 번호와 함께 적는다. 그림 안에 글을 적었더니 폰에서 그래프를 가렸다 (2026-12-01).
+  // 크게 달라진 날부터 MAX_NOTES개까지, 번호가 서로 겹치지 않는 것만. 번호는 날짜순. 글은 메모의 첫 마디.
+  const JUMP = 2, MAX_NOTES = 6, NOTE_LEN = 24, NR = 6.5 * scale;
+  const brief = (note) => { const t = String(note).split(/[.\n!?,·]/)[0].trim(); return t.length > NOTE_LEN ? `${t.slice(0, NOTE_LEN - 1)}…` : t; };
+  const jumps = !callouts || !shown.some(([k]) => k === 'mood') ? [] : cols.map((c, i) => {
     if (c.mood == null || !c.note) return null;
     const before = cols.slice(Math.max(0, i - 3), i).reverse().find((p) => p.mood != null);
-    return before && before.mood - c.mood >= DROP ? { i, by: before.mood - c.mood, text: brief(c.note) } : null;
-  }).filter((d) => d && d.text).sort((a, b) => b.by - a.by);
-  const fsn = 10 * scale, noteW = (t) => t.length * fsn * 0.95 + 6, shownNotes = [];
-  drops.forEach((d) => { if (shownNotes.length < MAX_NOTES && shownNotes.every((o) => Math.abs(cx(o.i) - cx(d.i)) > (noteW(o.text) + noteW(d.text)) / 2 + 6)) shownNotes.push(d); });
-  // 내려간 점에 작은 점을 찍고, 가는 줄을 아래로 내려 그 끝에 글을 적는다 (내려간 날의 아래쪽이 대개 비어 있다).
-  // 테두리 상자와 화살표로 그렸더니 투박하다고 해서, 신문 그래프의 주석처럼 상자 없이 가늘게 바꿨다 (2026-12-01). 글 둘레는 바탕색으로 둘러 선과 겹쳐도 읽힌다.
-  const notes = shownNotes.map(({ i, text }) => {
-    const x = cx(i), y = yS(cols[i].mood), w = noteW(text), top = Math.min(H - fsn - 6, y + 22), tx = Math.max(w / 2 + 1, Math.min(W - w / 2 - 1, x));
-    return `<g class="flow-note"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + 6).toFixed(1)}" y2="${(top - 2).toFixed(1)}" stroke-width="0.8" style="stroke:var(--muted)"/>
-      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" stroke-width="1.6" style="fill:${accent};stroke:var(--bg)"/>
-      <text x="${tx.toFixed(1)}" y="${(top + fsn).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" stroke-width="3.5" stroke-linejoin="round" style="fill:var(--text);stroke:var(--bg);paint-order:stroke">${esc(text)}</text></g>`;
+    return before && Math.abs(c.mood - before.mood) >= JUMP ? { i, up: c.mood > before.mood, by: Math.abs(c.mood - before.mood), date: c.start, text: brief(c.note) } : null;
+  }).filter((d) => d && d.text).sort((x, y) => y.by - x.by);
+  const marked = [];
+  jumps.forEach((d) => { if (marked.length < MAX_NOTES && marked.every((o) => Math.abs(cx(o.i) - cx(d.i)) > NR * 2 + 2)) marked.push(d); });
+  marked.sort((x, y) => x.i - y.i);
+  // 내려간 날은 점 아래에, 올라간 날은 점 위에 번호를 둔다 (선이 지나가지 않는 쪽)
+  const notes = marked.map(({ i, up }, n) => {
+    const x = cx(i), y = yS(cols[i].mood), ny = Math.max(NR + 1, Math.min(H - NR - 1, y + (up ? -1 : 1) * (NR + 9)));
+    return `<g class="flow-note"><circle cx="${x.toFixed(1)}" cy="${ny.toFixed(1)}" r="${NR.toFixed(1)}" stroke-width="1" style="fill:var(--bg);stroke:var(--muted)"/>
+      <text x="${x.toFixed(1)}" y="${(ny + 3.3 * scale).toFixed(1)}" font-size="${(9.5 * scale).toFixed(1)}" font-weight="600" text-anchor="middle" style="fill:var(--text)">${n + 1}</text></g>`;
   }).join('');
   const chart = !shown.length ? '' : svg(H + 6, `${vlines(H)}${grid((tall ? [0, 2, 4, 6, 8, 10] : [0, 5, 10]).map((v) => [v, String(v)]), yS)}${marks}
     ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${impacts}${notes}`, 'flow-chart');
@@ -183,5 +184,5 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
     anyMissed ? chip('missed', T('약 안 먹은 날')) : '', anyLog ? chip('log', T('약 변경 · 진료'), '<i class="bar"></i>') : '',
   ].join('');
   const body = `${chart}${sleep}${strips}${missed}`;
-  return { keys, body: body ? `${body}${svg(Math.round(16 * scale), xText(Math.round(12 * scale)), 'flow-x')}` : '' };
+  return { keys, body: body ? `${body}${svg(Math.round(16 * scale), xText(Math.round(12 * scale)), 'flow-x')}` : '', notes: chart ? marked.map(({ date, text }, n) => ({ n: n + 1, date, text })) : [] };
 }

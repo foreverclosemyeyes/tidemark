@@ -4,6 +4,7 @@
 import { longDate, today } from '../dates.js';
 import { sheet, showSheet } from '../dom.js';
 import { T } from '../i18n.js';
+import { shortDate } from './clinic.js';
 import { footText, summaryParts } from './printout.js';
 
 const W = 760, PAD = 44, INNER = W - PAD * 2, RATIO = 2;   // 그림 너비(점), 가장자리 여백, 안쪽 너비, 선명하게 그리려는 배수
@@ -91,6 +92,12 @@ export async function summaryPicture(days, since) {
     pics.push(svgImage(node).then((img) => () => ctx.drawImage(img, PAD, at, INNER, h)));
     y += h + 4;
   }
+  // 그림에 찍힌 번호의 풀이
+  p.figure.notes.forEach((x) => {
+    const at = y;
+    ops.push(() => { ctx.strokeStyle = PAPER['--muted']; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(PAD + 7, at + 8, 6.5, 0, Math.PI * 2); ctx.stroke(); });
+    y += 2; text(String(x.n), PAD + 7, 9, '--text', { weight: 600, align: 'center' }); y -= 1; text(shortDate(x.date), PAD + 22, 10, '--muted'); text(x.text, PAD + 60, 11, '--text'); y += 17;
+  });
   y += 12;
 
   // 글 묶음: 제목, 가는 줄, 줄들
