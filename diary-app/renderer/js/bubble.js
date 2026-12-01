@@ -51,7 +51,7 @@
     const f = D.face.rect();
     let target = [-90, h * 0.9];
     if (f) {
-      target = [f.left + f.width * 0.5 - br.left, f.top + f.height * 0.72 - br.top]; // 목 쪽
+      target = [f.left + f.width * 0.5 - br.left, f.bottom - br.top]; // 머리 아래 끝 = 목 쪽
     }
     // 꼬리: 아래쪽 가장자리 왼편에 넓게 붙어서, 목 쪽으로 짧고 굵은 번개 모양
     const P1 = lerp(BL, BR, 0.07), P2 = lerp(BL, BR, 0.2); // P1 왼쪽, P2 오른쪽 (바닥선 위)

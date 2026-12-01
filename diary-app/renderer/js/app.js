@@ -812,7 +812,7 @@
       const r = $('#assistant').hidden ? null : D.face.rect();
       const on = r && r.width > 0, vh = innerHeight / 100;
       // 머리 위 한 점. 캐릭터가 없거나 숨겨져 있으면 화면 왼쪽 가운데쯤
-      const hx = on ? r.left + r.width * 0.5 : innerWidth * 0.3, hy = on ? r.top + r.height * 0.2 : innerHeight * 0.5;
+      const hx = on ? r.left + r.width * 0.5 : innerWidth * 0.3, hy = on ? r.top + r.height * 0.28 : innerHeight * 0.5;
       const layer = h('div', 'nt');
       // 음표 수별 자리: [머리에서 x·y(vh), 크기(vh), 기울기, 날아갈 곳 x·y(vh), 커지는 배율]
       const SPOTS = {

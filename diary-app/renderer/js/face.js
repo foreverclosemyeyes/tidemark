@@ -36,39 +36,62 @@
   const hidden = () => !!D.state.settings.hideChar;
 
   // ---------- 그림 맞춰 놓기 ----------
-  // 그림 파일마다 캔버스 크기와 여백이 달라서, 칸에 그냥 넣으면 캐릭터마다 자리와 크기가 조금씩 어긋난다.
-  // 그래서 그림에서 실제로 보이는 부분(투명하지 않은 곳)을 재서, 그 부분이 늘 같은 틀(같은 키 · 같은 바닥 · 같은 가운데)에 오게 놓는다.
-  const boxes = new Map(); // 그림 주소 → { w, h, x0, y0, x1, y1 } (그림 크기와 보이는 부분) | null(못 잼) | Promise(재는 중)
+  // 그림 파일마다 캔버스 크기·여백·구도(얼굴만 / 어깨까지 / 세로로 긴 그림)가 달라서, 칸에 그냥 넣으면 캐릭터마다, 같은 캐릭터도 그림마다 머리 자리와 크기가 어긋난다.
+  // 그래서 그림에서 머리를 찾아(실루엣이 머리 아래에서 처음 잘록해지는 곳 = 목), 모든 그림의 머리가 같은 자리·같은 크기로 오게 놓는다.
+  // 몸은 그 아래로 이어지다가 칸 바닥에서 잘린다 (CSS 의 #asst-figure img.fit 참고).
+  const boxes = new Map(); // 그림 주소 → 잰 값 | null(못 잼) | Promise(재는 중)
   const SCAN = 640, SOLID = 24; // 잴 때 줄여 그리는 한 변의 최대 길이 · 이 알파값보다 진해야 '보이는 곳'
+  const HEAD_PART = 0.72;       // 목을 못 찾았을 때 머리로 보는 비율 (게임 초상화들을 재 보면 0.6~0.8)
+  // 알파 자료(RGBA, w×h)에서: 보이는 부분의 테두리 x0·y0·x1·y1, 머리 아래 끝 hy, 머리 가운데 hcx, 머리 폭 hw
+  function measureMask(px, w, h) {
+    const L = new Int32Array(h).fill(-1), R = new Int32Array(h).fill(-1);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1, solid = 0;
+    for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4 + 3; x < w; x++, i += 4) if (px[i] > SOLID) {
+      solid++; if (L[y] < 0) L[y] = x; R[y] = x + 1;
+      if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; y1 = y + 1;
+    }
+    if (x1 < 0) return null;
+    const H = y1 - y0, out = { x0, y0, x1, y1, hy: y0 + H * HEAD_PART, hcx: (x0 + x1) / 2, hw: (x1 - x0) * 0.8 };
+    if (solid > w * h * 0.97) return out; // 배경이 꽉 찬 그림(사진 등)은 실루엣이 없음
+    // 줄마다의 폭(왼쪽 끝~오른쪽 끝)을 조금 고르게 한 뒤: 위쪽 55% 에서 가장 넓은 줄 = 머리, 거기서 내려가며 폭이 가장 좁아졌다가 다시 20% 넘게 넓어지는 곳 = 목
+    const k = Math.max(1, Math.round(H * 0.02)), raw = (y) => (y >= y0 && y < y1 && L[y] >= 0 ? R[y] - L[y] : 0);
+    const wide = (y) => { let sum = 0; for (let d = -k; d <= k; d++) sum += raw(y + d); return sum / (2 * k + 1); };
+    let yh = y0, wh = 0;
+    for (let y = y0; y < y0 + H * 0.55; y++) { const v = wide(y); if (v > wh) { wh = v; yh = y; } }
+    let min = wh, ym = yh, neck = -1;
+    for (let y = yh; y < y1 - k; y++) {
+      const v = wide(y);
+      if (v < min) { min = v; ym = y; } else if (min <= wh * 0.85 && v >= min * 1.2) { neck = ym; break; }
+    }
+    if (neck < 0 && min <= wh * 0.85 && ym > yh) neck = ym; // 목에서 그림이 끝남 (어깨가 없음)
+    if (neck > 0) { out.hy = Math.max(neck, y0 + H * 0.45); out.hcx = (L[yh] + R[yh]) / 2; out.hw = wh; } // 온몸 그림처럼 머리가 너무 작게 잡히면 0.45 까지만
+    return out;
+  }
   async function measure(url) {
     try {
       const bmp = await createImageBitmap(await (await fetch(url)).blob());
       const k = Math.min(1, SCAN / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
       const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
       g.drawImage(bmp, 0, 0, w, h);
-      const box = solidBox(g.getImageData(0, 0, w, h).data, w, h, SOLID) || { x0: 0, y0: 0, x1: w, y1: h };
-      return { w: bmp.width, h: bmp.height, x0: box.x0 / k, y0: box.y0 / k, x1: box.x1 / k, y1: box.y1 / k };
+      const m = measureMask(g.getImageData(0, 0, w, h).data, w, h) || { x0: 0, y0: 0, x1: w, y1: h, hy: h * HEAD_PART, hcx: w / 2, hw: w * 0.8 };
+      const b = { w: bmp.width, h: bmp.height };
+      for (const key of Object.keys(m)) b[key] = m[key] / k; // 줄여서 잰 값을 원래 그림 크기로
+      return b;
     } catch (e) { console.error('[face box]', e); return null; }
   }
   const boxOf = (url) => {
     if (!boxes.has(url)) boxes.set(url, measure(url).then((b) => { boxes.set(url, b); return b; }));
     return boxes.get(url);
   };
-  // 알파 자료(RGBA)에서 보이는 부분의 테두리 (없으면 null)
-  function solidBox(px, w, h, min) {
-    let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4 + 3; x < w; x++, i += 4) if (px[i] > min) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    return x1 < 0 ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1 };
-  }
-  // u 그림을 틀에 맞춰 놓음. ref = 테두리를 빌려 올 그림: 표정 그림들은 '기본' 표정의 테두리를 같이 써서, 표정이 바뀔 때 1px 도 흔들리지 않게 함
-  // (캔버스 크기가 기본과 다른 그림은 제 테두리를 씀)
+  // u 그림을 틀에 맞춰 놓음. ref = 잰 값을 빌려 올 그림: 표정 그림들은 '기본' 표정의 값을 같이 써서, 표정이 바뀔 때 1px 도 흔들리지 않게 함
+  // (캔버스 크기가 기본과 다른 그림은 제 값을 씀)
   function place(u, ref) {
     const apply = (own, base) => {
       if (!img || img.getAttribute('src') !== u) return; // 그사이 다른 그림으로 바뀜
       const b = own && base && own.w === base.w && own.h === base.h ? base : own;
       img.style.visibility = '';
       img.classList.toggle('fit', !!b);
-      if (b) [['--nw', b.w], ['--nh', b.h], ['--bw', b.x1 - b.x0], ['--bh', b.y1 - b.y0], ['--bcx', (b.x0 + b.x1) / 2], ['--bb', b.y1]].forEach(([k, v]) => img.style.setProperty(k, String(Math.round(v * 100) / 100)));
+      if (b) [['--nw', b.w], ['--nh', b.h], ['--by', b.y0], ['--bh', b.y1 - b.y0], ['--hh', b.hy - b.y0], ['--hcx', b.hcx]].forEach(([k, v]) => img.style.setProperty(k, String(Math.round(v * 100) / 100)));
       img._box = b || null;
       if (D.fitBigCal) D.fitBigCal();
       if (D.bubble) D.bubble.update();
@@ -79,13 +102,14 @@
       Promise.all([own, base]).then(([a, b]) => apply(a, b));
     } else apply(own, base);
   }
-  // 화면에서 캐릭터가 실제로 보이는 자리 (말풍선 꼬리 · 음표가 여기를 가리킴). 그림이 없으면 null
+  // 화면에서 캐릭터의 머리가 있는 자리 (말풍선 꼬리는 그 아래 끝 = 목을, 음표는 그 위쪽을 가리킴). 그림이 없으면 null
   function rect() {
     if (!img || !img.isConnected || document.getElementById('asst-figure').hidden) return null;
     const r = img.getBoundingClientRect(), b = img._box;
-    if (!b || !r.width) return r.width ? r : null;
-    const k = r.width / b.w, flip = !!D.state.theme.assistant.flip, x0 = flip ? b.w - b.x1 : b.x0;
-    return new DOMRect(r.left + x0 * k, r.top + b.y0 * k, (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
+    if (!r.width) return null;
+    if (!b) return new DOMRect(r.left, r.top, r.width, r.height * HEAD_PART);
+    const k = r.width / b.w, cx = D.state.theme.assistant.flip ? b.w - b.hcx : b.hcx;
+    return new DOMRect(r.left + (cx - b.hw / 2) * k, r.top + b.y0 * k, b.hw * k, (b.hy - b.y0) * k);
   }
 
   function show(key) {
@@ -166,5 +190,5 @@
     return false;
   }
 
-  D.face = { MOODS, mount, setMood, onMessage, isTyping: () => talking, rect, solidBox };
+  D.face = { MOODS, mount, setMood, onMessage, isTyping: () => talking, rect, measureMask };
 })();
