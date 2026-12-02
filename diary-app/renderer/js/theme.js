@@ -44,6 +44,7 @@
       `--stripe-op:${L.stripeOpacity / 100}`, `--texture:${L.texture / 100}`,
       `--asst-size:${theme.assistant.size}px`, `--asst-x:${theme.assistant.x}px`, `--asst-y:${theme.assistant.y}px`,
       `--asst-flip:${theme.assistant.flip ? -1 : 1}`,
+      `--asst-fit:${(+theme.assistant.fitScale || 100) / 100}`, // 이 캐릭터만의 크기 보정 (머리를 잘못 재서 혼자 크거나 작게 나오는 그림을 손으로 맞춤)
       (() => { const o = theme.assistant.outline || 0, col = D.rgba(theme.assistant.outlineColor || { c: '#0B0B0B', a: 1 }) || '#0B0B0B';
         const ring = o > 0 ? [[o, 0], [-o, 0], [0, o], [0, -o], [o * .7, o * .7], [-o * .7, o * .7], [o * .7, -o * .7], [-o * .7, -o * .7]].map(([x, y]) => `drop-shadow(${x.toFixed(1)}px ${y.toFixed(1)}px 0 ${col})`).join(' ') : '';
         return `--asst-outline:${ring || 'none'}`; })(),

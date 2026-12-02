@@ -129,6 +129,7 @@
       x: 0,
       y: 0,
       flip: false,
+      fitScale: 100, // 이 캐릭터만의 크기 보정(%). 그림에서 머리를 잘못 재서 혼자 크거나 작게 나올 때 맞춤
     },
     fonts: [], // 올린 글씨체 [{family,url,name,variable:{min,max}|null}]
   };
@@ -217,7 +218,7 @@
 마지막에 지침과 따로, 네가 쓰면서 확신이 없었던 부분을 3개 이내로 알려 줘.`;
   // 비서마다 따로 저장하는 값. instructions·claudeUrl·model·docs 는 비서별 '업무 지침 · 연결된 Claude 채팅 · 쓰는 모델 · 참고 문서'
   // 캐릭터마다 따로 두는 것. 그림의 크기·자리(size, x, y)는 모든 캐릭터가 같이 쓴다: 그림은 face.js 가 같은 틀에 맞춰 놓으므로, 캐릭터를 바꿔도 같은 자리·같은 크기
-  const CAST_KEYS = ['name', 'tone', 'image', 'faces', 'flip', 'looks', 'look', 'instructions', 'claudeUrl', 'model', 'docs'];
+  const CAST_KEYS = ['name', 'tone', 'image', 'faces', 'flip', 'fitScale', 'looks', 'look', 'instructions', 'claudeUrl', 'model', 'docs'];
   // 지금 비서의 지침·채팅 주소·모델. 그 비서에 따로 정한 게 없으면 예전에 한 번 정해 둔 공통 값을 씀
   // claude.ai 채팅방에 붙여 넣으면 그 채팅 내용으로 인수인계 문서(.md)를 만들어 주는 프롬프트 (설정 > 비서의 복사 버튼)
   D.HANDOVER_PROMPT = `이 채팅에서 지금까지 나눈 내용 전체를 바탕으로 "인수인계 문서"를 마크다운(.md) 파일로 만들어 줘. 내가 내려받을 수 있게 파일로 줘.
@@ -274,6 +275,7 @@
     t.cast[cur] = Object.fromEntries(CAST_KEYS.map((k) => [k, t.assistant[k]]));
     const next = D.castGet(t, id);
     for (const k of CAST_KEYS) t.assistant[k] = next[k];
+    if (t.assistant.fitScale == null) t.assistant.fitScale = 100; // 예전에 저장한 캐릭터에는 이 값이 없음
     t.castActive = id;
   };
   D.ELEMENTS = ELEMENTS;

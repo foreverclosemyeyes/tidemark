@@ -477,6 +477,7 @@
       offRow.append(b);
     }
     img.body.append(grid, r, offRow,
+      C.slider(ctx, 'assistant.fitScale', '이 캐릭터만 크기 맞추기', 60, 140, 1, '%'),
       C.slider(ctx, 'assistant.size', '그림 크기 (모든 캐릭터 공통)', 40, 600, 1, 'px'),
       C.slider(ctx, 'assistant.outline', '외곽선 두께', 0, 12, 0.5, 'px'),
       C.toggle(ctx, 'assistant.flip', '좌우 뒤집기'),

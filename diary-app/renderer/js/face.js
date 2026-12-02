@@ -65,7 +65,13 @@
       if (v < min) { min = v; ym = y; } else if (min <= wh * 0.85 && v >= min * 1.2) { neck = ym; break; }
     }
     if (neck < 0 && min <= wh * 0.85 && ym > yh) neck = ym; // 목에서 그림이 끝남 (어깨가 없음)
-    if (neck > 0) { out.hy = Math.max(neck, y0 + H * 0.45); out.hcx = (L[yh] + R[yh]) / 2; out.hw = wh; } // 온몸 그림처럼 머리가 너무 작게 잡히면 0.45 까지만
+    if (neck > 0) {
+      // 잘록한 정도가 얕으면(가장 좁은 곳이 머리 폭의 0.55배보다 넓음) 진짜 목이 아니라 턱 언저리다: 옷깃이나 어깨가 턱 옆까지 올라온 그림.
+      // 그때 찾은 곳은 실제 머리 키의 0.83배쯤이라(같은 캐릭터의 다른 그림과 견줘 봄), 얕을수록 최대 1.2배까지 늘려 잡음. 안 그러면 그 캐릭터만 머리가 크게 나옴
+      const shallow = Math.min(1, Math.max(0, (min / wh - 0.55) / 0.17));
+      const hh = Math.min(H * 0.9, Math.max((neck - y0) * (1 + 0.2 * shallow), H * 0.45)); // 온몸 그림처럼 머리가 너무 작게 잡히면 0.45 까지만
+      out.hy = y0 + hh; out.hcx = (L[yh] + R[yh]) / 2; out.hw = wh;
+    }
     return out;
   }
   async function measure(url) {
