@@ -303,31 +303,31 @@ export function summary(n) {
   };
 }
 
-// 말로 전할 때 읽을 요약: 그 기간의 기록을 몇 줄로 줄인다. [[이름, 글]]
+// 말로 전할 때 읽을 요약: 그 기간에 기분이 낮았던 때와 높았던 때를 날짜 차례로, 그때 적어 둔 메모와 함께 문장으로 적는다. [[날짜, 글]]
 // 의사가 화면을 안 보고 말로 듣는 쪽을 편해해서, 진료 전에 훑어보고 말할 수 있게 만들어 달라고 함 (2026-12-02).
-// 풀이하지 않는다: 적은 숫자와 날짜만 옮긴다. 약과 눈에 띄는 날은 바로 아래 묶음에 있어서 여기 또 적지 않는다. "높았던 때"는 기분 SIGN_THRESHOLD 이상, "낮았던 때"는 LOW_MOOD 이하인 날 (낮은 쪽은 근거 없이 높은 쪽과 대칭으로 내가 정한 기준).
+// 처음에는 평균·가장 낮은 날 같은 숫자를 늘어놓았는데 "누가 그렇게 전하냐, 언제 안 좋았고 이유는 뭐고 언제 떴는지로" 하라고 해서 바꿨다.
+// 풀이하지 않는다: 메모를 "이유"라고 부르지 않고 그날 적은 것으로 옮기기만 한다. 약과 눈에 띄는 날은 바로 아래 묶음에 있어서 여기 또 적지 않는다.
+// "높았던 때"는 기분 SIGN_THRESHOLD 이상, "낮았던 때"는 LOW_MOOD 이하인 날 (낮은 쪽은 근거 없이 높은 쪽과 대칭으로 내가 정한 기준). 이어진 날은 한 줄로 묶고, 기록이 없는 날에서 끊는다.
 const LOW_MOOD = 3;
 export function brief(s) {
   const sd = (d) => { const x = parse(d); return `${x.getMonth() + 1}/${x.getDate()}`; };
-  const dur = (m) => durText(Math.round(m));
-  // 이어진 날은 "11/27~12/2 (6일)"로 묶는다. 기록이 없는 날에서 끊는다.
-  const runs = (ok) => {
-    const out = [];
-    s.days.forEach((e, i) => {
-      if (!e || e.mood == null || !ok(e.mood)) return;
-      const last = out[out.length - 1];
-      if (last && last[1] === i - 1) last[1] = i; else out.push([i, i]);
-    });
-    return out.map(([a, b]) => (a === b ? sd(s.dates[a]) : `${sd(s.dates[a])}~${sd(s.dates[b])} ${F('({0}일)', b - a + 1)}`)).join(', ');
-  };
-  const high = runs((m) => m >= SIGN_THRESHOLD), low = runs((m) => m <= LOW_MOOD);
-  const highSleep = s.got.filter((e) => e.mood >= SIGN_THRESHOLD && e.sleepMin != null).map((e) => e.sleepMin);
-  const rows = [];
-  if (s.mood) {
-    rows.push([T('기분'), F('평균 {0} · 가장 낮은 날 {1} · 가장 높은 날 {2}', signed(Math.round(s.mood.avg)), signed(s.mood.min), signed(s.mood.max))]);
-    if (high) rows.push([F('{0} 이상', signed(SIGN_THRESHOLD)), high]);
-    if (low) rows.push([F('{0} 이하', signed(LOW_MOOD)), low]);
-  }
-  if (s.sleep) rows.push([T('잠'), F('평균 {0} · 가장 짧은 날 {1} · 가장 긴 날 {2}', dur(s.sleep.avg), dur(s.sleep.min), dur(s.sleep.max)) + (highSleep.length >= 2 ? `\n${F('기분이 {0} 이상이던 날은 평균 {1}', signed(SIGN_THRESHOLD), dur(avg(highSleep)))}` : '')]);
-  return rows;
+  const side = (e) => (!e || e.mood == null ? 0 : e.mood >= SIGN_THRESHOLD ? 1 : e.mood <= LOW_MOOD ? -1 : 0);
+  const runs = [];
+  s.days.forEach((e, i) => {
+    const k = side(e), last = runs[runs.length - 1];
+    if (!k) return;
+    if (last && last.k === k && last.to === i - 1) { last.to = i; last.list.push(e); } else runs.push({ k, from: i, to: i, list: [e] });
+  });
+  if (!runs.length) return s.mood ? [[T('기분'), F('내내 {0}~{1} 사이였어요. 크게 낮거나 높은 날은 없었어요.', signed(s.mood.min), signed(s.mood.max))]] : [];
+  return runs.map(({ k, from, to, list }) => {
+    const moods = list.map((e) => e.mood), lo = signed(Math.min(...moods)), hi = signed(Math.max(...moods)), n = list.length;
+    const sleeps = list.map((e) => e.sleepMin).filter((x) => x != null), changed = list.filter((e) => e.impact).length;
+    const head = [
+      (k > 0 ? (n > 1 ? F('{0}일 동안 기분이 높았어요 ({1}).', n, lo === hi ? lo : `${lo}~${hi}`) : F('기분이 높았어요 ({0}).', lo)) : (n > 1 ? F('{0}일 동안 기분이 낮았어요 ({1}).', n, lo === hi ? lo : `${lo}~${hi}`) : F('기분이 낮았어요 ({0}).', lo))),
+      sleeps.length ? F('잠은 {0}.', (n > 1 ? `${T('평균')} ` : '') + durText(Math.round(avg(sleeps)))) : '',
+      changed ? (n > 1 ? F('그 기분 때문에 평소 하던 일이 달라진 날이 {0}일.', changed) : T('그 기분 때문에 평소 하던 일이 달라졌어요.')) : '',
+    ].filter(Boolean).join(' ');
+    const notes = list.filter((e) => e.note).map((e) => (n > 1 ? `· ${sd(e.date)} ${e.note}` : `· ${e.note}`));
+    return [from === to ? sd(s.dates[from]) : `${sd(s.dates[from])}~${sd(s.dates[to])}`, [head, ...notes].join('\n')];
+  });
 }

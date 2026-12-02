@@ -559,7 +559,7 @@ function seed() {
   check('기분이 뚝 떨어지거나 오른 날의 메모만 날짜·요일과 함께 적힘: 내려간 날은 그래프 아래, 오른 날은 그래프 위', noted.length === 2 && !!drop && !!rise && drop[1] > 196 && rise[1] < 0 && /^\d+\/\d+\(.\) /.test(drop[0]));
   check('요약 그림의 일요일 줄 위에 날짜가 적힘', (await page.$$eval('#printout svg.flow-chart g > text:not(.flow-note)', (els) => els.map((e) => e.textContent))).some((x) => /\(일\)/.test(x)));
   const said = await text('#printout .po-side');
-  check('요약에 말로 전할 때 읽을 줄이 나옴: 기분 평균, 높았던 날과 낮았던 날의 날짜', said.includes('말로 전할 때') && /평균 [+−]?\d/.test(said) && said.includes('+2 이상') && said.includes('−2 이하'));
+  check('요약에 말로 전할 때 읽을 줄이 나옴: 기분이 낮았던 날과 높았던 날이 그날 메모와 함께 문장으로', said.includes('말로 전할 때') && /기분이 낮았어요 \(−2\)/.test(said) && /기분이 높았어요 \(\+3\)[^]*좋은 소식을 들음/.test(said));
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   // 요약 화면에서 그래프 아래의 메모를 누르면 그날의 메모 전체가 뜬다 (그래프에는 잘려서 적힌다)
   await page.click('[data-act=showSummary]'); await page.waitForSelector('#sheet .show .flow-note');
