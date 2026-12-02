@@ -339,7 +339,7 @@
         C.toggle(ctx, 'layout.soft', '화면 전체 아주 살짝 흐리게'),
       );
       // 스킨 그림 묶음: 파일 이름으로 자리를 찾음 (cut-city, cloud-1~3, wd-0~6, pointup, pointup-bg, rankup, rankup-bg, rankmax, rankmax-bg, bubble, reply)
-      const SKIN_KEYS = ['cut-city', 'cloud-1', 'cloud-2', 'cloud-3', 'wd-0', 'wd-1', 'wd-2', 'wd-3', 'wd-4', 'wd-5', 'wd-6', 'pointup', 'pointup-bg', 'rankup', 'rankup-bg', 'rankmax', 'rankmax-bg', 'bubble', 'empty', 'mask', 'dagger', 'gatsu', 'app-icon',
+      const SKIN_KEYS = ['cut-city', 'cloud-1', 'cloud-2', 'cloud-3', 'wd-0', 'wd-1', 'wd-2', 'wd-3', 'wd-4', 'wd-5', 'wd-6', 'pointup', 'pointup-bg', 'rankup', 'rankup-bg', 'rankmax', 'rankmax-bg', 'bubble', 'empty', 'mask', 'dagger', 'gatsu', 'app-icon', 'tray-icon', // app-icon = 독(Dock) 아이콘, tray-icon = 메뉴 막대(트레이) 아이콘
         'stat-knowledge', 'stat-guts', 'stat-proficiency', 'stat-kindness', 'stat-charm', // 능력치 아이콘 (파라미터 화면의 이름표 위)
         ...Array.from({ length: 10 }, (_, n) => [`digit-${n}`, `digit-${n}-red`, `digit-${n}-blue`]).flat()];
       const skin = state.theme.layout.skin || {};

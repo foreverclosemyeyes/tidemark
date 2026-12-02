@@ -1062,11 +1062,43 @@ function createWindow(show) {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
 }
 
+// 메뉴 막대(트레이) 아이콘 그림. 스킨 그림 중 'tray-icon' 이 있으면 그것을, 없으면 앱에 든 기본 그림을 씀.
+// 내 그림은 막대 높이에 맞게 줄이고(Mac 22pt · 그 밖 32px), 검은색만으로 된 그림이면 Mac 에서 '틀 그림'으로 써서 밝은/어두운 막대에 맞춰 칠해지게 함
+function trayImage(url) {
+  const mac = process.platform === 'darwin';
+  if (url) {
+    try {
+      const src = nativeImage.createFromPath(path.join(assetsDir, path.basename(String(url))));
+      const { width, height } = src.getSize();
+      if (width && height) {
+        const px = mac ? 44 : 32, k = px / Math.max(width, height); // Mac 은 2배 선명도(44px = 22pt)
+        const small = src.resize({ width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)), quality: 'best' });
+        const img = mac ? nativeImage.createFromBuffer(small.toPNG(), { scaleFactor: 2 }) : small;
+        if (mac) {
+          const bmp = small.toBitmap(); let ink = false; // 보이는 점이 모두 검정에 가까운가
+          for (let i = 0; i < bmp.length && !ink; i += 4) if (bmp[i + 3] > 40 && Math.max(bmp[i], bmp[i + 1], bmp[i + 2]) > 70) ink = true;
+          if (!ink) img.setTemplateImage(true);
+        }
+        return img;
+      }
+    } catch (e) { console.error('[tray icon]', e); }
+  }
+  const img = nativeImage.createFromPath(path.join(__dirname, '..', 'build', mac ? 'trayTemplate.png' : 'tray.png'));
+  if (mac) img.setTemplateImage(true);
+  return img;
+}
+const skinUrl = (key) => { const t = store.get('theme', null); return (t && t.layout && t.layout.skin && t.layout.skin[key]) || null; };
+let trayIconUrl = null;
+function applyTrayIcon() {
+  const url = skinUrl('tray-icon');
+  if (!tray || url === trayIconUrl) return;
+  trayIconUrl = url;
+  tray.setImage(trayImage(url));
+}
+
 function createTray() {
-  const iconName = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png';
-  let img = nativeImage.createFromPath(path.join(__dirname, '..', 'build', iconName));
-  if (process.platform === 'darwin') img.setTemplateImage(true);
-  tray = new Tray(img);
+  trayIconUrl = skinUrl('tray-icon');
+  tray = new Tray(trayImage(trayIconUrl));
   tray.setToolTip('업무다이어리');
   const menu = () => Menu.buildFromTemplate([
     { label: '다이어리 열기', click: showWindow },
@@ -1090,8 +1122,7 @@ function createTray() {
 let appIconUrl = null;
 function applyAppIcon() {
   try {
-    const t = store.get('theme', null);
-    const url = t && t.layout && t.layout.skin && t.layout.skin['app-icon'];
+    const url = skinUrl('app-icon');
     if (url === appIconUrl) return;
     appIconUrl = url || null;
     const file = url ? path.join(assetsDir, path.basename(String(url))) : path.join(__dirname, '..', 'build', 'icon.png');
@@ -1283,7 +1314,7 @@ function registerIpc() {
   ipcMain.handle('todo:reorder', (_e, id, refId, after) => reorderTodo(String(id), String(refId), !!after));
   ipcMain.handle('todo:edit', (_e, id, text) => editTodo(String(id), String(text)));
   ipcMain.handle('todo:toggle', (_e, id, checked) => toggleTodo(String(id), !!checked));
-  ipcMain.handle('theme:save', (_e, theme) => { store.set('theme', theme); applyAppIcon(); return true; });
+  ipcMain.handle('theme:save', (_e, theme) => { store.set('theme', theme); applyAppIcon(); applyTrayIcon(); return true; });
   ipcMain.handle('stats:save', (_e, stats) => { store.set('stats', stats); return true; });
   ipcMain.handle('stats:reset', () => { store.set('stats', {}); store.set('statAwards', {}); store.set('statsStart', state.today); return {}; });
   ipcMain.handle('open', (_e, url) => {
