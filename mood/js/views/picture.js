@@ -97,9 +97,9 @@ export async function summaryPicture(days, since) {
     rows.forEach(([a, b, kind]) => {
       font(11.5);
       if (kind === 'note') {
-        const lines = wrap(plain(b), INNER - 44);
+        const lines = wrap(plain(b), INNER - 62);
         text(a, PAD, 10.5, '--muted');
-        lines.forEach((l) => { text(l, PAD + 44, 11.5, '--text'); y += 17; });
+        lines.forEach((l) => { text(l, PAD + 62, 11.5, '--text'); y += 17; });
       } else {
         const lines = wrap(plain(b), INNER * 0.56);
         text(plain(a), PAD, 11.5, '--text');

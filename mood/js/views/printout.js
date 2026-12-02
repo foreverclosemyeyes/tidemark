@@ -4,7 +4,7 @@
 // 그림은 흐름 탭과 같은 한 장(sheet.js)이다. 앱이 풀이한 글(신호·읽기)은 넣지 않고 적은 것만 넣는다.
 import { summary } from '../analysis.js';
 import { DISCLAIMER, LEVELS } from '../constants.js';
-import { longDate, md, parse, today } from '../dates.js';
+import { WD, longDate, md, parse, today } from '../dates.js';
 import { esc, sheet, showSheet } from '../dom.js';
 import { F, T } from '../i18n.js';
 import { db, itemOn } from '../store.js';
@@ -36,7 +36,7 @@ export function summaryParts(days, since, width, scale) {
     ['flags', T('눈에 띄는 날'), r.flags],
     ['psy', T('정신병적 증상'), itemOn('psy') ? s.psych.map(count) : []],
     ['signs', T('기분이 높았던 날 체크한 항목'), s.signs.map(count)],
-    ['notes', T('메모'), s.notes.map(([d, note]) => [shortDate(d), esc(note), 'note'])],
+    ['notes', T('메모'), s.notes.map(([d, note]) => [`${shortDate(d)}(${WD()[parse(d).getDay()]})`, esc(note), 'note'])],
   ].filter(([, , rows]) => rows.length);
   return {
     period: `${since ? F('지난 진료 {0} → 오늘 {1}', first, last) : `${first} – ${last}`} · ${F('기록 {0}일 / {1}일', s.got.length, s.dates.length)}`,

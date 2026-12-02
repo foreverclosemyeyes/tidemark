@@ -419,7 +419,7 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
   .po-row span:first-child { flex: none; max-width: 45%; }
   .po-row span:last-child { color: var(--muted); text-align: right; }
   .po-line { padding: 2.5px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .po-line small { display: inline-block; min-width: 34px; color: var(--muted); margin-right: 6px; font-size: 10px; }
+  .po-line small { display: inline-block; min-width: 52px; color: var(--muted); margin-right: 6px; font-size: 10px; }
   .po-foot { clear: both; margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--line); color: var(--faint); font-size: 9px; line-height: 1.5; }
 }
 

@@ -554,9 +554,10 @@ function seed() {
   await put({ version: 3, entries: Object.fromEntries([day(6, 8), day(5, 4, '회사에서 발표를 망쳤다. 그래서 하루 종일 누워 있었음'), day(4, 7), day(3, 6, '조금 피곤'), day(2, 8, '좋은 소식을 들음'), day(1, 3), day(0, 7)]), meds: [], taken: {}, settings: { hintClosed: true } });
   await page.click('[data-tab=clinic]');
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  const noted = await page.$$eval('#printout .flow-note', (els) => els.map((e) => e.textContent.replace(/^\d+\/\d+ /, '')));
-  check('기분이 뚝 떨어지거나 오른 날의 메모만 그래프 아래 빈 자리에 날짜와 함께 적힘', noted.length === 2 && noted.includes('회사에서 발표를 망쳤다') && noted.includes('좋은 소식을 들음') && /^\d+\/\d+ /.test(await page.textContent('#printout .flow-note'))
-    && await page.$eval('#printout svg.flow-chart', (el) => [...el.querySelectorAll('.flow-note')].every((t) => Number(t.getAttribute('y')) > 196)));
+  const noted = await page.$$eval('#printout .flow-note', (els) => els.map((e) => [e.textContent, Number(e.getAttribute('y'))]));
+  const drop = noted.find(([x]) => x.includes('회사에서 발표를 망쳤다')), rise = noted.find(([x]) => x.includes('좋은 소식을 들음'));
+  check('기분이 뚝 떨어지거나 오른 날의 메모만 날짜·요일과 함께 적힘: 내려간 날은 그래프 아래, 오른 날은 그래프 위', noted.length === 2 && !!drop && !!rise && drop[1] > 196 && rise[1] < 0 && /^\d+\/\d+\(.\) /.test(drop[0]));
+  check('요약 그림의 일요일 줄 위에 날짜가 적힘', (await page.$$eval('#printout svg.flow-chart g > text:not(.flow-note)', (els) => els.map((e) => e.textContent))).some((x) => /\(일\)/.test(x)));
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   // 요약 화면에서 그래프 아래의 메모를 누르면 그날의 메모 전체가 뜬다 (그래프에는 잘려서 적힌다)
   await page.click('[data-act=showSummary]'); await page.waitForSelector('#sheet .show .flow-note');

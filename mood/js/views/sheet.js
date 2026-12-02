@@ -3,7 +3,7 @@
 // 항목마다 그래프가 따로 있고 진료 탭에 또 다른 그림이 있던 것이 보기 불편하다고 해서 하나로 모았다 (사용자가 정함, 2026-11-25).
 // 약은 그림에 그리지 않는다 (안 먹은 날은 요약의 글에 날짜로 나온다), 증상 띠는 그 기간에 있었던 것만 (스트레스·불안은 늘). 그려진 선과 띠는 하나씩 끌 수 있다.
 import { MID, SYMPTOMS, customLevel, signed } from '../constants.js';
-import { addDays } from '../dates.js';
+import { WD, addDays, parse } from '../dates.js';
 import { esc } from '../dom.js';
 import { T } from '../i18n.js';
 import { sampleClinic } from '../sample.js';
@@ -109,35 +109,43 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
   const impacts = !anyImpact || !on('impact') || !shown.some(([k]) => k === 'mood') ? '' : cols.map((c, i) => (c.impact && c.mood != null
     ? `<circle class="flow-impact" cx="${cx(i).toFixed(1)}" cy="${yS(c.mood).toFixed(1)}" r="${c.impact > 1 ? 6.2 : 4.4}" stroke-width="2.2" style="stroke:${c.impact > 1 ? 'var(--bg)' : accent};fill:${c.impact > 1 ? accent : 'var(--bg)'}"/>` : '')).join('');
   // 기분이 갑자기 달라진 날의 메모. "갑자기"는 앞의 기록(사흘 안)보다 JUMP 이상 내려가거나 올라간 날로 본다 (근거 없이 내가 정한 기준).
-  // 글은 그래프를 가리지 않게 그래프 아래(잠 그래프와의 사이)에 띄운 빈 자리에 적고, 그 점에서 가는 줄을 내려 잇는다. 옆의 글과 겹치면 줄을 바꿔 세 줄(좁은 화면은 네 줄)까지 쌓는다.
-  // 글은 자리가 좁아 잘리므로, 요약 화면에서는 글을 누르면 그날의 메모 전체가 그림 아래에 뜬다 (main.js의 noteFull).
+  // 글은 그래프를 가리지 않게 그래프 밖의 빈 자리에 적고, 그 점에서 가는 점선으로 잇는다: 올라간 날은 그래프 위에, 내려간 날은 그래프 아래(잠 그래프와의 사이)에.
+  // 위아래로 나누면 한 구간에 메모가 몰려도 덜 겹친다 (2026-12-02). 그래도 옆의 글과 겹치면 줄을 바꿔 쌓고, 제 쪽에 자리가 없으면 반대쪽에 둔다.
+  // 글 앞에는 날짜와 요일을 붙인다 ("11/27(금) …"): 어느 날의 메모인지, 아래 메모 목록의 어느 줄과 같은 것인지 바로 맞춰 볼 수 있게.
+  // 글은 자리가 좁아 잘리므로, 요약 화면에서는 글을 누르면 그날의 메모 전체가 뜬다 (main.js).
   // 거쳐 온 것: 그래프 안에 글을 적었더니 폰에서 그래프를 가렸고, 번호만 찍고 글을 따로 적었더니 번호를 찾아 읽어야 해서 읽기 어려웠다 (2026-12-01).
-  const JUMP = 2, MAX_NOTES = 6, ROWS = W < 420 ? 4 : 3, fsn = 10 * scale, rowH = fsn + 6, NOTE_LEN = W < 420 ? 9 : 18;
+  const JUMP = 2, MAX_NOTES = 6, ROWS = W < 420 ? 3 : 2, fsn = 10 * scale, rowH = fsn + 6, NOTE_LEN = W < 420 ? 9 : 18;
   const brief = (note) => { const t = String(note).split(/[.\n!?,·]/)[0].trim(); return t.length > NOTE_LEN ? `${t.slice(0, NOTE_LEN - 1)}…` : t; };
-  // 글 앞에 날짜를 붙인다 ("11/27 …"): 어느 날의 메모인지, 아래 메모 목록의 어느 줄과 같은 것인지 바로 맞춰 볼 수 있게 (그 점의 날짜가 불명확하다고 함, 2026-12-02)
-  const dayOf = (date) => { const [, m, d] = date.split('-'); return `${Number(m)}/${Number(d)}`; };
-  const noteW = (t) => (t.length + 3.5) * fsn * 0.95 + 4;
+  const dayOf = (date) => { const d = parse(date); return `${d.getMonth() + 1}/${d.getDate()}(${WD()[d.getDay()]})`; };
+  const noteW = (t) => (t.length + 5.5) * fsn * 0.95 + 4;
   const jumps = !callouts || !shown.some(([k]) => k === 'mood') ? [] : cols.map((c, i) => {
     if (c.mood == null || !c.note) return null;
     const before = cols.slice(Math.max(0, i - 3), i).reverse().find((p) => p.mood != null);
-    return before && Math.abs(c.mood - before.mood) >= JUMP ? { i, by: Math.abs(c.mood - before.mood), date: c.start, text: brief(c.note) } : null;
+    return before && Math.abs(c.mood - before.mood) >= JUMP ? { i, up: c.mood > before.mood, by: Math.abs(c.mood - before.mood), date: c.start, text: brief(c.note) } : null;
   }).filter((d) => d && d.text).sort((x, y) => y.by - x.by).slice(0, MAX_NOTES);
-  // 크게 달라진 날부터 자리를 잡는다: 글의 가운데는 그 점의 바로 아래(그림 밖으로 나가면 안쪽으로 당김), 줄은 겹치지 않는 가장 윗줄. 세 줄에 다 겹치면 뺀다.
+  // 크게 달라진 날부터 자리를 잡는다: 글의 가운데는 그 점의 바로 위나 아래(그림 밖으로 나가면 안쪽으로 당김), 줄은 그래프에 가까운 쪽부터 겹치지 않는 첫 줄.
   const placed = [];
   jumps.forEach((d) => {
     const w = noteW(d.text), tx = Math.max(w / 2, Math.min(W - w / 2, cx(d.i)));
-    const row = Array.from({ length: ROWS }, (_, k) => k).find((k) => placed.every((o) => o.row !== k || Math.abs(o.tx - tx) > (o.w + w) / 2 + 8));
-    if (row != null) placed.push({ ...d, w, tx, row });
+    const free = (top) => Array.from({ length: ROWS }, (_, k) => k).find((k) => placed.every((o) => o.top !== top || o.row !== k || Math.abs(o.tx - tx) > (o.w + w) / 2 + 8));
+    const spot = [d.up, !d.up].map((top) => [top, free(top)]).find(([, row]) => row != null);
+    if (spot) placed.push({ ...d, w, tx, top: spot[0], row: spot[1] });
   });
-  const band = placed.length ? (Math.max(...placed.map((o) => o.row)) + 1) * rowH + 10 : 0, bandTop = H + 12;
+  const rowsOf = (top) => Math.max(0, ...placed.filter((o) => o.top === top).map((o) => o.row + 1));
+  const upper = rowsOf(true) ? rowsOf(true) * rowH + 6 : 0, band = rowsOf(false) ? rowsOf(false) * rowH + 10 : 0;
+  // 글의 밑줄 자리 (그래프 좌표: 0이 그래프 맨 위, H가 맨 아래. 위쪽 글은 0보다 위에 있다)
+  const baseY = (o) => (o.top ? -8 - o.row * rowH : H + 13 + o.row * rowH + fsn);
   // 줄을 먼저 긋고 글을 그 위에 올린다. 글 둘레는 바탕색으로 둘러서 다른 글로 가는 줄이 지나가도 읽힌다.
-  const notes = placed.map(({ i, row }) => {
-    const x = cx(i), y = yS(cols[i].mood);
-    return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + 5).toFixed(1)}" y2="${(bandTop + row * rowH + 1).toFixed(1)}" stroke-width="0.8" stroke-dasharray="2 2.5" style="stroke:var(--muted)"/>
+  const notes = placed.map((o) => {
+    const x = cx(o.i), y = yS(cols[o.i].mood);
+    return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + (o.top ? -5 : 5)).toFixed(1)}" y2="${(o.top ? baseY(o) + 3 : baseY(o) - fsn).toFixed(1)}" stroke-width="0.8" stroke-dasharray="2 2.5" style="stroke:var(--muted)"/>
       <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" stroke-width="1.6" style="fill:${accent};stroke:var(--bg)"/>`;
-  }).join('') + placed.map(({ tx, row, text, date }) => `<text class="flow-note" data-date="${date}" x="${tx.toFixed(1)}" y="${(bandTop + row * rowH + fsn + 1).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" stroke-width="3.5" stroke-linejoin="round" style="fill:var(--text);stroke:var(--bg);paint-order:stroke"><tspan style="fill:var(--muted)">${dayOf(date)}</tspan> ${esc(text)}</text>`).join('');
-  const chart = !shown.length ? '' : svg(H + 6 + band, `${vlines(H)}${grid((tall ? [1, 3, 5, 7, 9] : [0, 5, 10]).map((v) => [v, signed(v)]), yS)}<line class="flow-zero" x1="0" x2="${W}" y1="${yS(MID).toFixed(1)}" y2="${yS(MID).toFixed(1)}" style="stroke:var(--faint)"/>${marks}
-    ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${impacts}${notes}`, 'flow-chart');
+  }).join('') + placed.map((o) => `<text class="flow-note" data-date="${o.date}" x="${o.tx.toFixed(1)}" y="${baseY(o).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" stroke-width="3.5" stroke-linejoin="round" style="fill:var(--text);stroke:var(--bg);paint-order:stroke"><tspan style="fill:var(--muted)">${dayOf(o.date)}</tspan> ${esc(o.text)}</text>`).join('');
+  // 일요일 세로 줄의 날짜를 그래프 맨 위에도 적는다 ("11/29 (일)"): 맨 아래 날짜까지 눈을 내리지 않아도 그 줄이 무엇이고 며칠인지 보이게 (2026-12-02)
+  const sunH = sundays.length ? fsn + 6 : 0, lift = sunH + upper;
+  const sunText = sundays.map((i) => { const [, text] = labels.find(([j]) => j === i) || []; return text ? `<text x="${cx(i).toFixed(1)}" y="${(-upper - 5).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" ${muted}>${text}</text>` : ''; }).join('');
+  const chart = !shown.length ? '' : svg(lift + H + 6 + band, `<g transform="translate(0 ${lift.toFixed(1)})">${vlines(H)}${grid((tall ? [1, 3, 5, 7, 9] : [0, 5, 10]).map((v) => [v, signed(v)]), yS)}<line class="flow-zero" x1="0" x2="${W}" y1="${yS(MID).toFixed(1)}" y2="${yS(MID).toFixed(1)}" style="stroke:var(--faint)"/>${marks}
+    ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${impacts}${notes}${sunText}</g>`, 'flow-chart');
 
   // 2. 잠. 눈금은 보통 0~12시간이고, 이 기간에 12시간 넘게 잔 칸이 있으면 16시간, 그것도 넘으면 20시간까지로 늘린다
   // (12시간에서 잘려 보였다. 주말에 15시간씩 자기도 한다고 해서 늘림, 2026-12-02. 20시간을 넘는 값은 맨 위에 붙는다).
