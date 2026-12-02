@@ -112,6 +112,8 @@ body.layout-bigcal #record.quest-view #bc-tag { max-width: 100%; overflow: hidde
 .quest .q-prog { font-weight: 800; }
 .quest .q-prog.all { color: var(--accent); }
 .quest.cur { background: color-mix(in srgb, var(--card-text-solid) 10%, transparent); }
+/* 종이 머리의 제목은 한 줄로 (칸이 좁으면 app.js 의 fitHead 가 글씨를 줄임) */
+#quest-title .el-section, #stats-title .el-section { white-space: nowrap; }
 .q-form { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 4px 2px 8px; border-bottom: 1px solid color-mix(in srgb, var(--card-text-solid) 18%, transparent); }
 .q-form .q-dates { display: flex; align-items: center; gap: 4px; flex: 1 1 100%; min-width: 0; color: var(--card-text); font: 700 12px "Nanum Gothic", sans-serif; }
 .q-form .q-dates input { flex: 1 1 0; }

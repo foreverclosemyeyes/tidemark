@@ -262,7 +262,7 @@
     const ty = (rh * fy - ih) / 2 + 2;
     inner.style.transform = `translate(${(bw - iw) / 2}px, ${ty}px) scale(${(fx * 0.99).toFixed(4)}, ${(fy * 0.99).toFixed(4)}) rotate(${t}deg)`;
   }
-  window.addEventListener('resize', () => fitBigCal());
+  window.addEventListener('resize', () => { fitBigCal(); D.fitHeads(); });
   D.fitBigCal = fitBigCal;
 
   // ---------- 오른쪽 ----------
@@ -527,7 +527,7 @@
       if (!name.value.trim()) { name.focus(); return; }
       all.forEach((el) => { el.disabled = true; });
       const r = q ? await window.diary.editQuest(q.id, name.value, from.value, to.value) : await window.diary.addQuest(name.value, from.value, to.value);
-      if (r.ok) { renderQuests.adding = false; renderQuests.editing = null; toast(q ? '고쳤어요.' : r.notion ? '노션 업무 DB에 추가했어요.' : '추가했어요.'); renderQuests(); }
+      if (r.ok) { renderQuests.adding = false; renderQuests.editing = null; toast(q ? (r.notion ? '고쳤어요. 노션에도 반영했어요.' : '고쳤어요.') : r.notion ? '노션 업무 DB에 추가했어요.' : '추가했어요.'); renderQuests(); }
       else { all.forEach((el) => { el.disabled = false; }); toast(r.message, 5000); }
     };
     f.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); renderQuests.adding = false; renderQuests.editing = null; renderQuests(); } };
@@ -539,6 +539,17 @@
   // 프로젝트의 기간을 한 줄로: '11/20 ~ 12/05' · 하루뿐이면 '마감 11/20' · 없으면 '기간 없음'
   const periodText = (q) => (q.end && q.start && q.start !== q.end ? `${md(q.start)} ~ ${md(q.end)}` : q.end || q.start ? `마감 ${md(q.end || q.start)}` : '기간 없음');
 
+  // 종이 머리의 제목이 칸보다 길면 글씨를 줄여 한 줄에 맞춤 ('진행 중 프로젝 / 트' 처럼 끊기지 않게)
+  function fitHead(head) {
+    const title = head.querySelector('.el-section');
+    if (!title) return;
+    title.style.fontSize = '';
+    const others = [...head.children].filter((c) => c !== title).reduce((n, c) => n + c.getBoundingClientRect().width + 8, 0);
+    const room = head.getBoundingClientRect().width - others, need = title.getBoundingClientRect().width; // 기울임·확대까지 들어간 실제 폭
+    if (room > 0 && need > room) title.style.fontSize = `${Math.max(10, parseFloat(getComputedStyle(title).fontSize) * (room / need) * 0.98)}px`;
+  }
+  D.fitHeads = () => { fitHead($('#quest-title')); fitHead($('#stats-title')); };
+
   function renderQuests() {
     const quests = visibleQuests();
     const head = $('#quest-title'); head.innerHTML = '';
@@ -546,6 +557,7 @@
     add.title = renderQuests.adding ? '닫기' : '프로젝트 추가';
     add.onclick = () => { renderQuests.adding = !renderQuests.adding; renderQuests.editing = null; renderQuests(); if (renderQuests.form) renderQuests.form.focusName(); };
     head.append(S('section', '진행 중 프로젝트'), add);
+    fitHead(head);
     const list = $('#quest-list');
     // 추가 칸은 한 번 만든 것을 그대로 둠: 동기화로 다시 그려져도 치던 글과 커서가 남음
     const form = renderQuests.form = renderQuests.adding ? (renderQuests.form || questForm()) : null;
@@ -579,8 +591,8 @@
       const x = h('button', 'q-hide', '×'); x.title = q.url ? '이 프로젝트 숨기기 (휴지통에 있는 것 등)' : '이 프로젝트 지우기';
       x.onclick = async (e) => { e.stopPropagation(); if (q.url) hideQuest(q); else { await window.diary.removeQuest(q.id); toast(`"${q.name}" 지웠어요.`); } };
       row.append(x);
-      if (!q.url) { // 이 컴퓨터에 저장한 프로젝트는 이름·기간을 고칠 수 있음 (노션의 것은 노션에서)
-        const ed = h('button', 'q-hide q-edit', '✎'); ed.title = '이름 · 기간 고치기';
+      { // 이름·기간 고치기 (노션의 프로젝트면 노션 페이지의 이름과 기간도 같이 바뀜)
+        const ed = h('button', 'q-hide q-edit', '✎'); ed.title = q.url ? '이름 · 기간 고치기 (노션에도 반영돼요)' : '이름 · 기간 고치기';
         ed.onclick = (e) => { e.stopPropagation(); renderQuests.editing = q.id; renderQuests.adding = false; renderQuests(); };
         row.append(ed);
       }
@@ -787,6 +799,7 @@
     const lg = h('small', 'stats-legend');
     lg.textContent = '전체 누적';
     head.append(S('section', '인간 파라미터'), lg);
+    fitHead(head);
     const totals = monthTotals(state.selected);
     const today = state.stats[state.selected] || {};
     const list = $('#stats-list'); list.innerHTML = '';

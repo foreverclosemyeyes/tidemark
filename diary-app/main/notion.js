@@ -364,6 +364,13 @@ async function createTask(client, cfg, { name, start, end }) {
   for (const k of ['Cell', '우선순위']) if (like[k] && like[k].select) properties[k] = { select: { name: like[k].select.name } };
   return client.request('POST', '/pages', { parent: { type: 'data_source_id', data_source_id: cfg.dataSourceId }, properties });
 }
+// 프로젝트(업무) 페이지의 이름과 기간 고치기. 기간이 없으면 기간 속성을 비움
+function updateTask(client, pageId, { name, start, end }) {
+  return client.request('PATCH', `/pages/${pageId}`, { properties: {
+    Name: { title: [{ type: 'text', text: { content: name } }] },
+    기간: { date: start ? { start, end: end && end !== start ? end : null } : null },
+  } });
+}
 
 function shiftISO(iso, days) {
   const d = new Date(iso + 'T00:00:00');
@@ -382,6 +389,7 @@ module.exports = {
   fetchWeeklyPages,
   fetchEvents,
   createTask,
+  updateTask,
   shiftISO,
   toISO,
 };

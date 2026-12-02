@@ -734,16 +734,30 @@ async function addQuest(name, from, to) {
     return { ok: false, message: e.friendly || '노션에 추가하지 못했어요.' };
   }
 }
-// 이 컴퓨터에 저장한 프로젝트의 이름·기간 고치기 (노션의 것은 노션에서 고침)
-function editQuest(id, name, from, to) {
-  const q = offline() ? state.quests.find((x) => x.id === id) : null;
-  if (!q) return { ok: false, message: '노션에 있는 프로젝트는 노션에서 고쳐 주세요.' };
+// 프로젝트의 이름·기간 고치기. 이 컴퓨터에 저장한 것은 여기서만, 노션의 것은 그 노션 페이지의 이름과 기간 속성도 같이 고침
+async function editQuest(id, name, from, to) {
+  const q = state.quests.find((x) => x.id === id);
+  if (!q) return { ok: false, message: '그 프로젝트를 못 찾았어요. 새로고침한 뒤 다시 해 주세요.' };
   name = questName(name);
   if (!name) return { ok: false, message: '프로젝트 이름을 적어 주세요.' };
-  Object.assign(q, { name }, period(from, to));
-  sortQuests();
-  saveLocal(); pushData();
-  return { ok: true };
+  const { start, end } = period(from, to);
+  const apply = () => { Object.assign(q, { name, start, end }); sortQuests(); };
+  if (offline()) { apply(); saveLocal(); pushData(); return { ok: true }; }
+  try {
+    const token = secrets.get('notion');
+    if (token) await notion.updateTask(new notion.NotionClient(token), q.id, { name, start, end });
+    else {
+      // 기간이 있으면 시작(+ 끝)과 '날짜만'(시각 없음) 표시를, 없으면 기간을 비움 (null = 그 값 지우기)
+      const dates = start ? { 'date:기간:start': start, 'date:기간:end': end !== start ? end : null, 'date:기간:is_datetime': 0 } : { 'date:기간:start': null, 'date:기간:end': null };
+      await mcpSerial(() => mcp.call('notion-update-page', { page_id: q.id, command: 'update_properties', allow_async: false, properties: { Name: name, ...dates } }));
+    }
+    apply(); pushData(); // 바로 화면에 반영하고, 노션에서 다시 읽어 맞춤
+    sync(true);
+    return { ok: true, notion: true };
+  } catch (e) {
+    console.error('[edit quest]', e);
+    return { ok: false, message: e.friendly || '노션에 반영하지 못했어요. 잠시 뒤 다시 해 주세요.' };
+  }
 }
 function removeQuest(id) {
   if (!offline()) return { ok: false, message: '노션에 있는 프로젝트는 노션에서 지워 주세요. (× 는 이 앱에서만 숨겨요)' };
