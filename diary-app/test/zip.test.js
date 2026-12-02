@@ -29,8 +29,12 @@ const names = (list) => list.map((name) => ({ name }));
   list.push('Yusuke/b005_100_00.png', 'Yusuke/b005_101_00.png');
   const f = pickFaces(names(list));
   assert.deepStrictEqual(Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e.name.slice(7)])),
-    { base: 'b005_000_01.png', smile: 'b005_001_01.png', serious: 'b005_002_01.png', closed: 'b005_003_01.png', wink: 'b005_005_01.png' });
+    { base: 'b005_000_01.png', smile: 'b005_001_01.png', serious: 'b005_002_01.png', closed: 'b005_003_01.png' }, '맞는 번호가 없는 윙크 칸은 비워 둠');
   assert.strictEqual(mouthFor(names(list), f.base).open.name, 'Yusuke/b005_000_01_m3.png');
+  // 캐릭터 이름에 표정 낱말이 우연히 든 폴더 (Sadayo 의 sad, Shinya 의 shiny): 그림이 한 폴더에 있으면 낱말로 보지 않고 번호로 고름
+  const kw = pickFaces(names(['Sadayo Kawakami/b109_000_00.png', 'Sadayo Kawakami/b109_001_00.png', 'Sadayo Kawakami/b109_002_00.png', 'Sadayo Kawakami/b109_003_00.png', 'Sadayo Kawakami/b109_006_00.png']));
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(kw).map(([k, e]) => [k, e.name.slice(-15)])),
+    { base: 'b109_000_00.png', smile: 'b109_001_00.png', serious: 'b109_002_00.png', closed: 'b109_003_00.png', wink: 'b109_006_00.png' });
   // 기본이 _00 인 예전 묶음은 그대로, 맞는 번호가 없는 칸은 비워 둠 (남는 그림을 아무 칸에나 넣지 않음)
   const g = pickFaces(names(['M/b003_000_00.png', 'M/b003_001_00.png', 'M/b003_004_00.png', 'M/b003_000_01.png']));
   assert.deepStrictEqual(Object.keys(g).sort(), ['base', 'smile']);
@@ -61,8 +65,22 @@ assert.strictEqual(pickFaces(names(['c/Normal/a.png', 'c/Talking/b.png'])).talk.
   assert.deepStrictEqual([tk.base.name, tk.smile.name], ['Tae Takemi/0 Normal/b108_000_00.png', 'Tae Takemi/1 Smiling/b108_001_00.png'], '표정 폴더 이름이 그대로 넘어감');
   // 캐릭터 폴더 하나만 골라도 됨 (이름은 고른 폴더에서)
   assert.deepStrictEqual(folderUnits(path.join(root, 'P4 - Persona 5 Royal - Party - Ann Takamaki')).map((u) => u.label), ['Ann Takamaki']);
-  assert.deepStrictEqual(folderUnits(path.join(root, 'P4 - Persona 5 Royal - Conversation Cut-Ins (Party) - Ren Amamiya')), []);
-  assert.deepStrictEqual(folderUnits(path.join(root, '없는 폴더')), []);
+  assert.strictEqual(folderUnits(path.join(root, 'P4 - Persona 5 Royal - Conversation Cut-Ins (Party) - Ren Amamiya')).length, 0);
+  assert.strictEqual(folderUnits(path.join(root, '없는 폴더')).length, 0);
+  // 표정 폴더로 나뉜 예전 묶음에 다른 번호의 그림이 섞여 있어도 표정 폴더가 캐릭터가 되지 않음
+  put('PS3 - Persona 5 - Bust-Ups - Twins', 'Twins', '0 Normal', 'b102_000_00.png'); put('PS3 - Persona 5 - Bust-Ups - Twins', 'Twins', '1 Smiling', 'b102_001_00.png'); put('PS3 - Persona 5 - Bust-Ups - Twins', 'Twins', '1 Smiling', 'b103_001_00.png');
+  const tw = folderUnits(path.join(root, 'PS3 - Persona 5 - Bust-Ups - Twins'));
+  assert.deepStrictEqual([tw.length, tw[0].label, tw[0].entries.length], [1, 'Twins', 2]);
+  // 캐릭터 폴더가 둘뿐이고 하나의 이름에 표정 낱말이 들어 있어도 따로따로
+  const two = fs.mkdtempSync(path.join(os.tmpdir(), 'cast2-'));
+  fs.mkdirSync(path.join(two, 'P - Sadayo Kawakami', 'Sadayo Kawakami'), { recursive: true }); fs.writeFileSync(path.join(two, 'P - Sadayo Kawakami', 'Sadayo Kawakami', 'b109_000_00.png'), '');
+  fs.mkdirSync(path.join(two, 'P - Ann Takamaki', 'Ann'), { recursive: true }); fs.writeFileSync(path.join(two, 'P - Ann Takamaki', 'Ann', 'b004_000_01.png'), '');
+  assert.deepStrictEqual(folderUnits(two).map((u) => u.label).sort(), ['Ann Takamaki', 'Sadayo Kawakami']);
+  assert.ok(/Sadayo Kawakami/.test(folderUnits(two).find((u) => u.label === 'Sadayo Kawakami').source), '어느 묶음에서 왔는지');
+  // 너무 큰 폴더는 끝까지 뒤지지 않고 그만둠
+  assert.strictEqual(folderUnits(two, { maxDirs: 2 }).cut, true);
+  assert.strictEqual(folderUnits(two).cut, false);
+  fs.rmSync(two, { recursive: true, force: true });
   fs.rmSync(root, { recursive: true, force: true });
 }
 
@@ -78,7 +96,15 @@ assert.deepStrictEqual(findPatch(base, BW, BH, cut((x, y, c) => ((x + y + c) % 3
   const p = cut(() => 0); for (const [x, y] of [[0, 0], [1, 0], [0, 1], [PW - 1, PH - 1]]) p.fill(0, (y * PW + x) * 4, (y * PW + x) * 4 + 4);
   assert.deepStrictEqual(findPatch(base, BW, BH, p, PW, PH), AT);
 }
-assert.strictEqual(findPatch(base, BW, BH, Buffer.alloc(PW * PH * 4, 200), PW, PH), null, '어디와도 안 닮은 조각');
+assert.strictEqual(findPatch(base, BW, BH, Buffer.alloc(PW * PH * 4, 255), PW, PH), null, '어디와도 안 닮은 조각 (불투명한 흰 조각)');
+assert.strictEqual(findPatch(base, BW, BH, Buffer.alloc(PW * PH * 4, 200), PW, PH), null, '비교할 불투명한 점이 없는 조각');
+{ // 밋밋한 바탕 위의 가는 선: 뽑은 점만으로는 옆 자리와 비기지만, 전부 견줘서 정확한 자리를 찾음
+  const W = 200, H2 = 120, pw2 = 64, ph2 = 32, at = { x: 110, y: 60 };
+  const flat = Buffer.alloc(W * H2 * 4); for (let k = 0; k < W * H2; k++) { flat[k * 4] = 240; flat[k * 4 + 1] = 220; flat[k * 4 + 2] = 200; flat[k * 4 + 3] = 255; }
+  for (let x = at.x + 20; x < at.x + 44; x++) for (let y = at.y + 15; y < at.y + 17; y++) { const i = (y * W + x) * 4; flat[i] = 120; flat[i + 1] = 40; flat[i + 2] = 40; }
+  const piece = Buffer.alloc(pw2 * ph2 * 4); for (let y = 0; y < ph2; y++) for (let x = 0; x < pw2; x++) flat.copy(piece, (y * pw2 + x) * 4, ((at.y + y) * W + at.x + x) * 4, ((at.y + y) * W + at.x + x) * 4 + 4);
+  assert.deepStrictEqual(findPatch(flat, W, H2, piece, pw2, ph2), at);
+}
 assert.strictEqual(findPatch(base, BW, BH, Buffer.alloc(50 * 40 * 4, 255), 50, 40), null, '그림보다 큰 조각');
 // 덧붙이기: 불투명한 곳은 조각 색으로, 투명한 곳은 원래 그대로, 반투명은 섞임. 그 밖의 자리는 손대지 않음
 {

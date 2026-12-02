@@ -14,7 +14,16 @@ function findPatch(base, bw, bh, patch, pw, ph, maxDiff = 12) {
   for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) if (patch[(y * pw + x) * 4 + 3] >= SOLID) solid.push(y * pw + x);
   if (solid.length < 64) return null;
   // 자리마다 고르게 뽑은 점 몇십 개의 색 차이만 먼저 더해 보고(지금까지의 가장 좋은 값을 넘으면 바로 그만), 가장 좋은 자리 하나를 전부 비교해 확인
-  const probes = Array.from({ length: 64 }, (_, k) => solid[Math.floor(((k + 0.5) * solid.length) / 64)]);
+  // 뽑는 점: 고르게 16개 + 무늬가 있는 곳(옆 점과 색 차이가 큰 곳)에서 48개. 고르게만 뽑으면 밋밋한 살색만 걸려서 아무 데나 맞는다고 나옴
+  const isSolid = new Uint8Array(pw * ph); for (const p of solid) isSolid[p] = 1;
+  const edge = (p) => {
+    const x = p % pw, y = Math.floor(p / pw); let g = 0;
+    for (const q of [x + 1 < pw ? p + 1 : -1, y + 1 < ph ? p + pw : -1]) if (q >= 0 && isSolid[q]) for (let c = 0; c < 3; c++) g += Math.abs(patch[p * 4 + c] - patch[q * 4 + c]);
+    return g;
+  };
+  const busy = solid.map((p) => [edge(p), p]).sort((a, b) => b[0] - a[0]).slice(0, Math.max(48, Math.floor(solid.length / 8))).map((e) => e[1]);
+  const spread = (list, n) => Array.from({ length: n }, (_, k) => list[Math.floor(((k + 0.5) * list.length) / n)]);
+  const probes = [...spread(busy, 48), ...spread(solid, 16)];
   const off = probes.map((p) => (Math.floor(p / pw) * bw + (p % pw)) * 4), pat = probes.map((p) => p * 4);
   let best = Infinity, bx = -1, by = -1;
   for (let y = 0; y <= bh - ph; y++) for (let x = 0; x <= bw - pw; x++) {
@@ -26,9 +35,22 @@ function findPatch(base, bw, bh, patch, pw, ph, maxDiff = 12) {
     if (sum < best) { best = sum; bx = x; by = y; }
   }
   if (bx < 0) return null;
-  let total = 0;
-  for (const p of solid) { const b = ((by + Math.floor(p / pw)) * bw + bx + (p % pw)) * 4, q = p * 4; total += Math.abs(base[b] - patch[q]) + Math.abs(base[b + 1] - patch[q + 1]) + Math.abs(base[b + 2] - patch[q + 2]) + (base[b + 3] >= SOLID ? 0 : 255); }
-  return total / solid.length <= maxDiff ? { x: bx, y: by } : null;
+  // 뽑은 점만으로는 바로 옆 자리와 비길 수 있음(밋밋한 살색 위의 가는 입 선) → 그 둘레 ±8 을 조각의 모든 점으로 다시 견줘 가장 맞는 자리로
+  const whole = (x, y, stop) => {
+    let total = 0;
+    for (const p of solid) {
+      const b = ((y + Math.floor(p / pw)) * bw + x + (p % pw)) * 4, q = p * 4;
+      total += Math.abs(base[b] - patch[q]) + Math.abs(base[b + 1] - patch[q + 1]) + Math.abs(base[b + 2] - patch[q + 2]) + (base[b + 3] >= SOLID ? 0 : 255);
+      if (total >= stop) break;
+    }
+    return total;
+  };
+  let fine = Infinity, fx = bx, fy = by;
+  for (let y = Math.max(0, by - 8); y <= Math.min(bh - ph, by + 8); y++) for (let x = Math.max(0, bx - 8); x <= Math.min(bw - pw, bx + 8); x++) {
+    const t = whole(x, y, fine);
+    if (t < fine) { fine = t; fx = x; fy = y; }
+  }
+  return fine / solid.length <= maxDiff ? { x: fx, y: fy } : null;
 }
 
 // 큰 그림의 (x, y) 자리에 조각을 덧붙인 새 자료. premultiplied = 색에 투명도가 미리 곱해진 자료인지 (Electron 의 bitmap 은 그렇다)

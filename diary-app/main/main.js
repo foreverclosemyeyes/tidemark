@@ -1300,7 +1300,7 @@ function registerIpc() {
     return r.filePaths.map((p) => ({ ...saveAsset(fs.readFileSync(p), path.basename(p)), kind }));
   });
   // 캐릭터 묶음(zip 하나, 또는 zip 을 풀어 둔 폴더) 하나로 표정 그림 6칸 채우기. z = { entries: [{ name }], read(entry) }
-  const castUnit = (z, label) => {
+  const castUnit = (z, label, source = '') => {
     const { pickFaces, mouthFor } = require('./zip');
     const { findPatch, pastePatch, darkPoint, WASHED } = require('./patch');
     // '말하기' 그림 만들기: 기본 표정에 벌린 입 조각만 덧붙임 → 말할 때 입만 움직임. 조각이 없거나 자리를 못 찾으면 null (말하기 칸을 비워 둠)
@@ -1325,8 +1325,9 @@ function registerIpc() {
         const png = (() => { try { return talkFace(picked.base); } catch (err) { console.error('[talk face]', err); return null; } })();
         if (png) { const a = saveAsset(png, path.basename(picked.base.name).replace(/\.png$/i, '') + '_talk.png'); faces.talk = { url: a.url, name: a.name }; }
       }
-      // 뿌옇게 저장된 묶음인지: 기본 표정 그림에 검은 데가 없으면 그렇다 (화면 쪽에서 색을 맞춰 다시 저장함)
-      const washed = (() => { try { const img = nativeImage.createFromBuffer(z.read(picked.base)); const { width, height } = img.getSize(); return darkPoint(img.toBitmap(), width, height) > WASHED; } catch { return false; } })();
+      // 뿌옇게 저장된 묶음인지 (화면 쪽에서 색을 맞춰 다시 저장함): 로열판 묶음이면서, 기본 표정 그림에 검은 데가 없을 때만.
+      // 로열판이라도 멀쩡한 묶음이 있고(그림을 봐야 앎), 로열판이 아닌 그림은 원래 검은 데가 없는 그림일 수 있어서 둘 다 봄
+      const washed = /royal/i.test(source) && (() => { try { const img = nativeImage.createFromBuffer(z.read(picked.base)); const { width, height } = img.getSize(); return darkPoint(img.toBitmap(), width, height) > WASHED; } catch { return false; } })();
       return { label, faces, count: Object.keys(faces).length, washed };
     } catch (err) { return { label, error: String(err.message || err) }; }
   };
@@ -1335,7 +1336,7 @@ function registerIpc() {
     const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: '캐릭터 zip', extensions: ['zip'] }] });
     if (r.canceled) return [];
     return r.filePaths.map((file) => {
-      try { return castUnit(readZip(fs.readFileSync(file)), labelFromFile(path.basename(file))); } catch (err) { return { label: path.basename(file), error: String(err.message || err) }; }
+      try { return castUnit(readZip(fs.readFileSync(file)), labelFromFile(path.basename(file)), path.basename(file)); } catch (err) { return { label: path.basename(file), error: String(err.message || err) }; }
     });
   });
   // zip 을 풀어 둔 폴더로 넣기: 캐릭터 폴더 하나를 골라도 되고, 여러 캐릭터 폴더가 든 큰 폴더를 골라도 됨 (초상화가 아닌 폴더는 건너뜀)
@@ -1347,7 +1348,8 @@ function registerIpc() {
     for (const dir of r.filePaths) {
       const units = folderUnits(dir);
       if (!units.length) out.push({ label: path.basename(dir), error: '이 폴더에서 캐릭터 초상화(b…_000_00.png 같은 이름의 그림)를 못 찾았어요.' });
-      for (const u of units) out.push(castUnit(u, u.label));
+      for (const u of units) out.push(castUnit(u, u.label, u.source));
+      if (units.cut) out.push({ label: path.basename(dir), error: '폴더가 너무 커서 일부만 살펴봤어요. 캐릭터 그림이 든 폴더를 직접 골라 주세요.' });
     }
     return out;
   });

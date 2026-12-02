@@ -560,8 +560,11 @@
       const e = h('div', 'empty'); e.append(S('body', state.data.local ? '진행 중인 프로젝트가 없어요.\n위의 + 를 눌러 이름과 기간을 적어 보세요.' : '진행 중인 프로젝트가 없어요.'));
       list.append(e);
     }
+    // 고치는 칸은 제자리에 둔 채(다시 끼워 넣으면 커서와 날짜 고르는 창이 닫힘) 그 앞뒤로 다른 줄을 놓음
+    let after = !editing; // 고치는 프로젝트의 줄을 지났는가
+    if (editing && editForm.parentNode !== list) list.append(editForm);
     for (const q of quests) {
-      if (q === editing) { list.append(editForm); continue; }
+      if (q === editing) { after = true; continue; }
       const d = dday(q);
       const row = h('div', 'quest' + (d !== null && d <= 3 ? ' soon' : '') + (d !== null && d < 0 ? ' over' : '') + (state.questView === qKey(q) ? ' cur' : ''));
       row.append(S('quest', q.name));
@@ -581,7 +584,7 @@
         ed.onclick = (e) => { e.stopPropagation(); renderQuests.editing = q.id; renderQuests.adding = false; renderQuests(); };
         row.append(ed);
       }
-      list.append(row);
+      if (after) list.append(row); else list.insertBefore(row, editForm);
     }
   }
 
@@ -685,8 +688,13 @@
 
   // 인간 파라미터: 큰 별 + 다섯 꼭짓점 이름표 + 등급 이름
   // 랭크 2·3·4·5 가 되는 누적 포인트 (처음부터 쌓은 전체). 페르소나 5 로열의 기준을 그대로 씀 — 능력치마다 다르다
-  const LV = { 지식: [0, 34, 82, 126, 192], 배짱: [0, 11, 38, 68, 113], 손재주: [0, 12, 34, 60, 87], 친절: [0, 14, 47, 94, 136], 매력: [0, 6, 52, 92, 132] };
-  const lvOf = (st, v) => { const L = LV[st]; return v >= L[4] ? 5 : v >= L[3] ? 4 : v >= L[2] ? 3 : v >= L[1] ? 2 : 1; };
+  const LV_GAME = { 지식: [0, 34, 82, 126, 192], 배짱: [0, 11, 38, 68, 113], 손재주: [0, 12, 34, 60, 87], 친절: [0, 14, 47, 94, 136], 매력: [0, 6, 52, 92, 132] };
+  // 랭크 오르는 속도 (설정 > 연결 > 일반): 게임 값 그대로는 할 일 하나에 1점인 이 앱에서 너무 느려서, 기준을 그 배수만큼 낮춤 (기본 2배).
+  // 쌓인 점수는 건드리지 않으므로 속도를 바꾸면 랭크만 다시 계산됨
+  const RANK_SPEEDS = [1, 2, 3, 5];
+  const rankSpeed = () => { const v = +state.settings.rankSpeed; return RANK_SPEEDS.includes(v) ? v : 2; };
+  const needOf = (st) => LV_GAME[st].map((v) => Math.ceil(v / rankSpeed())); // 지금 속도에서 그 능력치의 랭크 기준 다섯 개
+  const lvOf = (st, v) => { const L = needOf(st); return v >= L[4] ? 5 : v >= L[3] ? 4 : v >= L[2] ? 3 : v >= L[1] ? 2 : 1; };
   const RANKS = { // 페르소나 5 로열 등급 이름을 우리말로 옮긴 것
     지식: ['무지한', '배운', '학자다운', '백과사전급', '박학다식'],
     배짱: ['소심한', '대담한', '굳건한', '두려움 없는', '사자의 심장'],
@@ -696,7 +704,7 @@
   };
   D.paramRank = (s, lv) => RANKS[s][lv - 1];
   // 능력치 하나의 '자람' 0~1: Lv1 시작 = 0, Lv5 = 1. 등급 사이에서도 조금씩 자람
-  const growOf = (st, v) => { const lv = lvOf(st, v || 0), L = LV[st]; if (lv >= 5) return 1; return (lv - 1 + ((v || 0) - L[lv - 1]) / (L[lv] - L[lv - 1])) / 4; };
+  const growOf = (st, v) => { const lv = lvOf(st, v || 0), L = needOf(st); if (lv >= 5) return 1; return (lv - 1 + ((v || 0) - L[lv - 1]) / (L[lv] - L[lv - 1])) / 4; };
   // 가운데 별의 꼭짓점 10개: 능력치마다(위·오른쪽·오른쪽 아래·왼쪽 아래·왼쪽) 끝이 그 능력치만큼 뻗음
   function statStarPts(totals, cx, cy, rMin, rMax, inner = 0.42) {
     const tip = STATS.map((st, i) => rMin + (rMax - rMin) * growOf(st, totals[st]));
@@ -718,6 +726,7 @@
   }
   D.monthTotals = monthTotals;
   D.lvOf = lvOf;
+  D.RANK_SPEEDS = RANK_SPEEDS; D.rankSpeed = rankSpeed;
 
   function starPoints(cx, cy, R, r, rot = 0) {
     const pts = [];
@@ -809,7 +818,7 @@
     const nx = h('div', 'pnext');
     STATS.forEach((st) => {
       const v = totals[st], lv = lvOf(st, v);
-      const lo = LV[st][lv - 1], hi = lv < 5 ? LV[st][lv] : null;
+      const L = needOf(st), lo = L[lv - 1], hi = lv < 5 ? L[lv] : null;
       const row = h('div', 'pn-row');
       row.append(h('b', null, st), h('span', 'pn-rank', `Lv.${lv} ${RANKS[st][lv - 1]}`));
       const bar = h('div', 'pn-bar'); const fill = h('i');
@@ -1299,14 +1308,14 @@
     if (!state.theme.sizeBumped) {
       state.theme.sizeBumped = true;
       if (state.theme.assistant.size === 300) state.theme.assistant.size = 400;
-      for (const c of Object.values(state.theme.cast || {})) if (c && c.size === 300) c.size = 400;
       window.diary.saveTheme(state.theme);
     }
     // 캐릭터별 크기 보정의 처음 값을 한 번 넣어 줌 (이 기능이 생기기 전에 넣어 둔 캐릭터들)
     if (!state.theme.fitReady) {
       state.theme.fitReady = true;
-      state.theme.assistant.fitScale = D.castFit(state.theme.castActive || 'ren');
-      for (const [id, c] of Object.entries(state.theme.cast || {})) if (c) c.fitScale = D.castFit(id);
+      // 이미 손으로 정해 둔 값은 그대로 둠 (지금 캐릭터는 기본값 100 일 때만, 저장해 둔 캐릭터는 값이 없을 때만)
+      if ((state.theme.assistant.fitScale || 100) === 100) state.theme.assistant.fitScale = D.castFit(state.theme.castActive || 'ren');
+      for (const [id, c] of Object.entries(state.theme.cast || {})) if (c && c.fitScale == null) c.fitScale = D.castFit(id);
       window.diary.saveTheme(state.theme);
     }
     // 비서 4명 말투를 처음 한 번 맞춰 줌 (지금 비서 = 렌)

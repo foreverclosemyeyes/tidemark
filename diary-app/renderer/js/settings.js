@@ -252,6 +252,15 @@
       sw('autoZoom', '창을 줄이면 화면 전체를 같이 줄이기', '큰 창 화면 그대로 캐릭터·말풍선·달력이 같은 비율로 작아져요'),
       sw('autoStats', '인간 파라미터 자동으로 올리기', '체크리스트를 완료하면 일의 성격을 보고 파라미터 +1'),
     );
+    { // 랭크 오르는 속도: 랭크 기준을 그 배수만큼 낮춤. 쌓인 점수는 그대로
+      const r = h('div', 'ctl'), sel = h('select');
+      for (const v of D.RANK_SPEEDS) { const o = h('option', null, v === 1 ? '게임 그대로 (느림)' : `${v}배 빠르게`); o.value = String(v); sel.append(o); }
+      sel.value = String(D.rankSpeed());
+      sel.onchange = async () => { state.settings = await window.diary.setSettings({ rankSpeed: +sel.value }); D.renderAll(); D.toast('랭크를 새 속도로 다시 계산했어요. 쌓인 점수는 그대로예요.', 4000); };
+      const lab = h('label', 'ctl-label', '랭크 오르는 속도'); lab.title = '할 일 하나에 1점이라 게임 기준 그대로는 랭크가 아주 천천히 올라요. 배수만큼 기준을 낮춰요.';
+      r.append(lab, sel, h('span'));
+      g.body.append(r);
+    }
     g.body.append(h('div', 'row-inline'));
     g.body.lastChild.append(btn('인간 파라미터 처음부터 다시', 'danger', async () => {
       if (!confirm('인간 파라미터 점수를 모두 0으로 되돌릴까요?\n오늘부터 끝낸 일만 다시 쌓여요.')) return;
@@ -356,7 +365,7 @@
       sel.value = state.settings.eventMode || 'all';
       sel.onchange = async () => { state.settings = await window.diary.setSettings({ eventMode: sel.value }); D.toast('일정을 다시 불러오는 중…'); };
       er.append(h('label', 'ctl-label', '달력 일정 점'), sel, h('span'));
-      er.hidden = !!state.data.local; // 노션 없이 쓸 때는 기간을 적은 내 프로젝트가 그대로 일정
+      if (state.data.local) er.style.display = 'none'; // 노션 없이 쓸 때는 기간을 적은 내 프로젝트가 그대로 일정 (.ctl 은 display 가 정해져 있어 hidden 으로는 안 숨음)
       mode.body.append(er);
       mode.body.append(btn('하루 시작 컷 미리 보기', '', () => D.cutscene.play({ force: true })));
       mode.body.append(note('일정은 노션 "기간"으로 표시돼요. 하루짜리는 ○, 여러 날은 ○—○ 로 이어져요. Tags에 meeting·seminar 가 있으면 포인트 색이에요.'));

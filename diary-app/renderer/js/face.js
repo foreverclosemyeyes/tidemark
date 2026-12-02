@@ -28,6 +28,7 @@
     const sel = a.look || 'auto';
     if (sel === 'off') return null;
     if (sel !== 'auto') return L[sel] || null;
+    if ((D.state.theme.facesOff || {})[key]) return null; // 꺼 둔 표정의 차례에는 모드 그림으로도 바꾸지 않음
     const thinking = D.state.lastAssistant && D.state.lastAssistant.thinking;
     const id = thinking ? 'think' : key === 'serious' ? 'joker' : key === 'closed' ? 'hurt' : key === 'smile' ? 'plain' : key === 'wink' ? (L.glare ? 'glare' : 'plain') : null;
     return id ? L[id] || null : null;
@@ -40,14 +41,16 @@
   // 그림 파일마다 캔버스 크기·여백·구도(얼굴만 / 어깨까지 / 세로로 긴 그림)가 달라서, 칸에 그냥 넣으면 캐릭터마다, 같은 캐릭터도 그림마다 머리 자리와 크기가 어긋난다.
   // 그래서 그림에서 머리를 찾아(실루엣이 머리 아래에서 처음 잘록해지는 곳 = 목), 모든 그림의 머리가 같은 자리·같은 크기로 오게 놓는다.
   // 몸은 그 아래로 이어지다가 칸 바닥에서 잘린다 (CSS 의 #asst-figure img.fit 참고).
-  const boxes = new Map(); // 그림 주소 → 잰 값 | null(못 잼) | Promise(재는 중)
-  const SCAN = 640, SOLID = 24; // 잴 때 줄여 그리는 한 변의 최대 길이 · 이 알파값보다 진해야 '보이는 곳'
   const HEAD_PART = 0.72;       // 목을 못 찾았을 때 머리로 보는 비율 (게임 초상화들을 재 보면 0.6~0.8)
+  const boxes = new Map(); // 그림 주소 → 잰 값 | null(못 잼) | Promise(재는 중)
+  const warmed = new Set(); // 미리 불러 둔 그림 주소
+  const SCAN = 640, SEEN = 24; // 잴 때 줄여 그리는 한 변의 최대 길이 · 이 알파값보다 진해야 '보이는 곳'
+  const wholeBox = (w, h) => ({ x0: 0, y0: 0, x1: w, y1: h, hy: h * HEAD_PART, hcx: w / 2, hw: w * 0.8 }); // 실루엣이 없는 그림: 그림 전체를 한 덩어리로
   // 알파 자료(RGBA, w×h)에서: 보이는 부분의 테두리 x0·y0·x1·y1, 머리 아래 끝 hy, 머리 가운데 hcx, 머리 폭 hw
   function measureMask(px, w, h) {
     const L = new Int32Array(h).fill(-1), R = new Int32Array(h).fill(-1);
     let x0 = w, y0 = h, x1 = -1, y1 = -1, solid = 0;
-    for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4 + 3; x < w; x++, i += 4) if (px[i] > SOLID) {
+    for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4 + 3; x < w; x++, i += 4) if (px[i] > SEEN) {
       solid++; if (L[y] < 0) L[y] = x; R[y] = x + 1;
       if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; y1 = y + 1;
     }
@@ -57,19 +60,25 @@
     // 줄마다의 폭(왼쪽 끝~오른쪽 끝)을 조금 고르게 한 뒤: 위쪽 55% 에서 가장 넓은 줄 = 머리, 거기서 내려가며 폭이 가장 좁아졌다가 다시 20% 넘게 넓어지는 곳 = 목
     const k = Math.max(1, Math.round(H * 0.02)), raw = (y) => (y >= y0 && y < y1 && L[y] >= 0 ? R[y] - L[y] : 0);
     const wide = (y) => { let sum = 0; for (let d = -k; d <= k; d++) sum += raw(y + d); return sum / (2 * k + 1); };
-    let yh = y0, wh = 0;
-    for (let y = y0; y < y0 + H * 0.55; y++) { const v = wide(y); if (v > wh) { wh = v; yh = y; } }
-    let min = wh, ym = yh, neck = -1;
-    for (let y = yh; y < y1 - k; y++) {
-      const v = wide(y);
-      if (v < min) { min = v; ym = y; } else if (min <= wh * 0.85 && v >= min * 1.2) { neck = ym; break; }
-    }
-    if (neck < 0 && min <= wh * 0.85 && ym > yh) neck = ym; // 목에서 그림이 끝남 (어깨가 없음)
+    // from 줄부터 아래로 내려가며 목을 찾음: [목 줄, 머리 폭, 머리에서 가장 넓은 줄, 목의 폭] (못 찾으면 목 줄이 -1)
+    const neckFrom = (part) => {
+      let yh = y0, wh = 0;
+      for (let y = y0; y < y0 + H * part; y++) { const v = wide(y); if (v > wh) { wh = v; yh = y; } }
+      let min = wh, ym = yh;
+      for (let y = yh; y < y1 - k; y++) {
+        const v = wide(y);
+        if (v < min) { min = v; ym = y; } else if (min <= wh * 0.85 && v >= min * 1.2) return [ym, wh, yh, min];
+      }
+      return [min <= wh * 0.85 && ym > yh ? ym : -1, wh, yh, min]; // 목에서 그림이 끝남 (어깨가 없음)
+    };
+    // 머리는 보통 위쪽 55% 안에서 가장 넓은 줄. 거기서 목을 못 찾으면 그 줄이 머리가 아니라 어깨였을 수 있으니(머리가 작은 그림) 위쪽 30% 에서 한 번 더
+    let [neck, wh, yh, min] = neckFrom(0.55);
+    if (neck < 0) { const again = neckFrom(0.3); if (again[0] > 0) [neck, wh, yh, min] = again; }
     if (neck > 0) {
       // 잘록한 정도가 얕으면(가장 좁은 곳이 머리 폭의 0.55배보다 넓음) 진짜 목이 아니라 턱 언저리다: 옷깃이나 어깨가 턱 옆까지 올라온 그림.
       // 그때 찾은 곳은 실제 머리 키의 0.83배쯤이라(같은 캐릭터의 다른 그림과 견줘 봄), 얕을수록 최대 1.2배까지 늘려 잡음. 안 그러면 그 캐릭터만 머리가 크게 나옴
       const shallow = Math.min(1, Math.max(0, (min / wh - 0.55) / 0.17));
-      const hh = Math.min(H * 0.9, Math.max((neck - y0) * (1 + 0.2 * shallow), H * 0.45)); // 온몸 그림처럼 머리가 너무 작게 잡히면 0.45 까지만
+      const hh = Math.min(H * 0.9, Math.max((neck - y0) * (1 + 0.2 * shallow), H * 0.25)); // 잘못 재서 머리가 터무니없이 작게 잡히면 0.25 까지만 (그 아래는 그림이 너무 커짐)
       out.hy = y0 + hh; out.hcx = (L[yh] + R[yh]) / 2; out.hw = wh;
     }
     return out;
@@ -80,7 +89,7 @@
       const k = Math.min(1, SCAN / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
       const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
       g.drawImage(bmp, 0, 0, w, h);
-      const m = measureMask(g.getImageData(0, 0, w, h).data, w, h) || { x0: 0, y0: 0, x1: w, y1: h, hy: h * HEAD_PART, hcx: w / 2, hw: w * 0.8 };
+      const m = measureMask(g.getImageData(0, 0, w, h).data, w, h) || wholeBox(w, h);
       const b = { w: bmp.width, h: bmp.height };
       for (const key of Object.keys(m)) b[key] = m[key] / k; // 줄여서 잰 값을 원래 그림 크기로
       return b;
@@ -99,7 +108,9 @@
       img.style.visibility = '';
       img.classList.toggle('fit', !!b);
       if (b) [['--nw', b.w], ['--nh', b.h], ['--by', b.y0], ['--bh', b.y1 - b.y0], ['--hh', b.hy - b.y0], ['--hcx', b.hcx]].forEach(([k, v]) => img.style.setProperty(k, String(Math.round(v * 100) / 100)));
+      const moved = img._box !== (b || null);
       img._box = b || null;
+      if (!moved) return; // 같은 틀(같은 캐릭터의 다른 표정): 달력·말풍선을 다시 맞출 것 없음
       if (D.fitBigCal) D.fitBigCal();
       if (D.bubble) D.bubble.update();
     };
@@ -139,9 +150,13 @@
       img.alt = D.state.theme.assistant.name;
       img.draggable = false;
       fig.append(img);
-      // 미리 불러 두기 (표정 바꿀 때 깜빡임 방지)
-      Object.values(faces()).forEach((f) => { if (f && f.url) { const p = new Image(); p.src = f.url; } });
-      [...Object.values(faces()), ...Object.values(D.state.theme.assistant.looks || {})].forEach((f) => { if (f && f.url) boxOf(f.url); }); // 테두리도 미리 재 둠
+    }
+    // 이 캐릭터의 그림들을 미리 불러 두고 미리 재 둠 (표정이 처음 나올 때 깜빡이지 않게). 캐릭터를 바꿀 때마다 새 그림에 대해 한 번씩
+    for (const f of [...Object.values(faces()), ...Object.values(D.state.theme.assistant.looks || {})]) {
+      if (!f || !f.url || warmed.has(f.url)) continue;
+      warmed.add(f.url);
+      const p = new Image(); p.src = f.url;
+      boxOf(f.url);
     }
     show(talking ? 'talk' : mood);
     scheduleBlink();

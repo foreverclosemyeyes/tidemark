@@ -681,7 +681,7 @@ body.layout-bigcal #assistant { align-items: flex-end; min-height: 0; position: 
 /* 스킨 말풍선은 캐릭터 칸의 오른쪽 밖에서 시작해서 머리를 더 크게 둘 수 있음. 스킨이 없을 때는 말풍선이 칸의 64% 자리에서 시작하므로
    머리가 그 왼쪽에 다 들어오게 작게, 왼쪽으로 둠 (재 본 머리 폭은 머리 키의 0.85~1.0배) */
 body.skin-bubble #asst-figure { --fr-top: .16; --fr-head: .64; --fr-cx: .47; }
-#asst-figure img.fit { position: absolute; max-width: none !important; max-height: none !important; margin: 0 !important; object-fit: fill; align-self: auto;
+#asst-figure img.fit { position: absolute; max-width: none !important; max-height: none !important; margin: 0 !important; object-fit: fill !important; align-self: auto;
   --k: calc(var(--fr-head) * var(--asst-fit, 1) / var(--hh));
   width: calc(var(--nw) * var(--k) * 100%) !important; height: calc(var(--nh) * var(--k) * 100%) !important;
   left: calc((var(--fr-cx) - (var(--nw) * (1 - var(--asst-flip)) / 2 + var(--hcx) * var(--asst-flip)) * var(--k)) * 100%);
