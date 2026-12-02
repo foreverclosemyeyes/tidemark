@@ -40,6 +40,13 @@ export const enterApp = () => replay(app, 'enter', 320);
 // ---------- 시트 열고 닫기 ----------
 const SHEET_OUT = 240;   // app.css의 sheet-out 시간과 같아야 한다
 let closing;
+// 화면을 두 손가락으로 벌려 키울 수 있게 할지. 평소에는 막아 두고(앱처럼 보이게), 진료용 요약과 요약 그림이 떠 있을 때만 푼다:
+// 폰으로 의사에게 보여 줄 때 키워서 읽고 옆으로 밀어 볼 수 있게 (사용자가 요청, 2026-12-02). 닫으면 원래 크기로 돌아간다.
+const VIEWPORT = 'width=device-width, initial-scale=1, viewport-fit=cover';
+function zoomable(on) {
+  const meta = $('meta[name=viewport]');
+  if (meta) meta.setAttribute('content', on ? `${VIEWPORT}, maximum-scale=5, user-scalable=yes` : `${VIEWPORT}, maximum-scale=1, user-scalable=no`);
+}
 // 닫혀 있다가 열릴 때만 아래에서 올라온다. 열린 채 다시 그릴 때는 그대로 둔다.
 export function showSheet() {
   const wasClosed = sheet.hidden || sheet.classList.contains('leaving');
@@ -48,6 +55,7 @@ export function showSheet() {
   sheet.hidden = false;
   sheet.scrollTop = 0;
   document.body.classList.add('locked');
+  zoomable(!!sheet.querySelector('.show, .sumimg'));
   if (wasClosed) replay(sheet, 'entering', 360);
 }
 export function closeSheet() {
@@ -55,6 +63,7 @@ export function closeSheet() {
   ui.draft = null;
   ui.welcome = null;
   document.body.classList.remove('locked');
+  zoomable(false);
   sheet.classList.add('leaving');
   clearTimeout(closing);
   closing = setTimeout(() => { sheet.hidden = true; sheet.innerHTML = ''; sheet.classList.remove('leaving'); }, SHEET_OUT);

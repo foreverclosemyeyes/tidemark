@@ -271,6 +271,7 @@ const DICT = {
   '취소': 'Cancel',
   '완료': 'Done',
   '설정': 'Settings',
+  '두 손가락으로 벌리면 크게 볼 수 있어요.': 'Pinch with two fingers to zoom in.',
   '넣을 것 (눌러서 빼거나 넣어요)': 'What to include (tap to remove or add)',
   '{0} (일)': '{0} Sun',
   '그림': 'Image',

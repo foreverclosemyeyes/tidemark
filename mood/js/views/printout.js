@@ -80,7 +80,7 @@ export function openSummary(days, since) {
       <div class="st"><b>${T('진료용 요약')}</b></div>
       <button class="txt" data-act="pictureSummary">${T('그림')}</button>
     </div>
-    <p class="secnote top-note">${p.period}</p>
+    <p class="secnote top-note">${p.period}<br>${T('두 손가락으로 벌리면 크게 볼 수 있어요.')}</p>
     ${p.talk.length ? `<div class="sec">${T('진료 때 말하고 싶은 것')}${hide('talk')}</div><section class="card list">${p.talk.map((x, i) => `<div class="li say"><b>${i + 1}.</b> ${esc(x)}</div>`).join('')}</section>` : ''}
     ${p.figure.body ? `<div class="flowkeys">${p.figure.keys}</div><section class="card flow">${p.figure.body}</section>` : ''}
     ${p.blocks.map(block).join('')}

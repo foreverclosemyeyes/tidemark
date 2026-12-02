@@ -500,6 +500,7 @@ function seed() {
   await page.click('[data-tab=clinic]');
   await page.click('[data-act=clinicWeeks][data-w="2"]');   // 기간을 2주로 고정 (기본은 지난 진료부터라 날 수가 날마다 달라진다)
   await page.click('[data-act=showSummary]'); await page.waitForSelector('#sheet .show');
+  check('요약 화면이 떠 있는 동안에는 화면을 벌려 키울 수 있음', /user-scalable=yes/.test(await page.getAttribute('meta[name=viewport]', 'content')));
   check('요약 보기: 폰 화면에 그림과 적은 것들이 뜸', !!(await page.$('#sheet .show svg.flow-chart')) && (await text('#sheet .st')).includes('진료용 요약') && (await text('#sheet .top-note')).includes('기록') && !(await text('#sheet')).includes('변경 기록')
     && await page.$eval('#sheet .show', (el) => el.scrollWidth <= el.clientWidth + 1));
   // 요약 화면에서 바로 끄기: 딱지를 누르면 그 선이, "숨기기"를 누르면 그 묶음이 빠지고, 숨긴 것은 아래에 남아 다시 켤 수 있다
@@ -526,6 +527,7 @@ function seed() {
   await page.click('#sheet .pickkeys [data-act=sumToggle][data-k=flags]');
   await page.waitForFunction(() => document.querySelector('#sheet .pickkeys [data-k=flags]').getAttribute('aria-pressed') === 'true');
   await page.click('#sheet [data-act=close]'); await page.waitForTimeout(350);
+  check('요약을 닫으면 다시 키울 수 없게 돌아감', /user-scalable=no/.test(await page.getAttribute('meta[name=viewport]', 'content')));
   // 인쇄용 한 장: 종이 크기에 맞춘 배치가 따로 채워지고, 화면에서는 안 보인다
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   check('인쇄할 때 종이용 한 장이 채워짐 (머리말 · 숫자 칸 · 그림)', !(await page.$('#printout .po-stat')) && !(await page.textContent('#printout')).includes('변경 기록') && !!(await page.$('#printout .po-head h1')) && !!(await page.$('#printout svg.flow-chart')) && (await page.$eval('#printout svg.flow-strip', (el) => Number(el.dataset.n))) === 14 && /--line1/.test(await page.$eval('#printout svg.flow-chart', (el) => el.innerHTML) + await page.$eval('#printout .flowkeys', (el) => el.innerHTML)));
