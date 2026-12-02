@@ -2,7 +2,7 @@
 // 읽는 사람은 의사다 (진료 몇 분 안에 훑어본다). 담는 것: 본인이 말하고 싶은 것, 그림, 약, 눈에 띄는 날, 메모.
 // 평균 숫자 칸과 진료·약 변경 기록은 넣지 않는다 (숫자는 그림에서 보이고, 변경 기록은 의사가 이미 갖고 있다고 사용자가 뺌, 2026-11-27).
 // 그림은 흐름 탭과 같은 한 장(sheet.js)이다. 앱이 풀이한 글(신호·읽기)은 넣지 않고 적은 것만 넣는다.
-import { summary } from '../analysis.js';
+import { brief, summary } from '../analysis.js';
 import { DISCLAIMER, LEVELS } from '../constants.js';
 import { WD, longDate, md, parse, today } from '../dates.js';
 import { esc, sheet, showSheet } from '../dom.js';
@@ -31,6 +31,7 @@ export function summaryParts(days, since, width, scale) {
   const first = md(parse(s.dates[0])), last = md(parse(s.dates[s.dates.length - 1]));
   const off = db.settings.sumOff || [], talk = clinicData().notes;
   const all = [
+    ['brief', T('말로 전할 때 · 기록 요약'), brief(s).map(([k, v]) => [k, esc(v), 'note'])],
     ['meds', T('약 (먹은 날)'), itemOn('meds') ? r.meds.map(([name, v]) => [esc(name), v]) : []],
     ['fx', T('부작용'), itemOn('fx') ? s.fx.map(count) : []],
     ['flags', T('눈에 띄는 날'), r.flags],

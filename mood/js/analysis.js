@@ -1,5 +1,5 @@
 // 초기 신호 · 인사이트 · 진료용 요약 계산 (전부 이 폰 안에서)
-import { SIGNS, cafMg, customText, drinkText, fxName, fxNames, psyName, psyNames, signed } from './constants.js';
+import { SIGNS, SIGN_THRESHOLD, cafMg, customText, drinkText, fxName, fxNames, psyName, psyNames, signed } from './constants.js';
 import { addDays, durText, md, parse, today } from './dates.js';
 import { F, T } from './i18n.js';
 import { aided, medsFor, medsText } from './meds.js';
@@ -301,4 +301,33 @@ export function summary(n) {
     notes: got.filter((e) => e.note).map((e) => [e.date, e.note]),
     signals: signals(),
   };
+}
+
+// 말로 전할 때 읽을 요약: 그 기간의 기록을 몇 줄로 줄인다. [[이름, 글]]
+// 의사가 화면을 안 보고 말로 듣는 쪽을 편해해서, 진료 전에 훑어보고 말할 수 있게 만들어 달라고 함 (2026-12-02).
+// 풀이하지 않는다: 적은 숫자와 날짜만 옮긴다. 약과 눈에 띄는 날은 바로 아래 묶음에 있어서 여기 또 적지 않는다. "높았던 때"는 기분 SIGN_THRESHOLD 이상, "낮았던 때"는 LOW_MOOD 이하인 날 (낮은 쪽은 근거 없이 높은 쪽과 대칭으로 내가 정한 기준).
+const LOW_MOOD = 3;
+export function brief(s) {
+  const sd = (d) => { const x = parse(d); return `${x.getMonth() + 1}/${x.getDate()}`; };
+  const dur = (m) => durText(Math.round(m));
+  // 이어진 날은 "11/27~12/2 (6일)"로 묶는다. 기록이 없는 날에서 끊는다.
+  const runs = (ok) => {
+    const out = [];
+    s.days.forEach((e, i) => {
+      if (!e || e.mood == null || !ok(e.mood)) return;
+      const last = out[out.length - 1];
+      if (last && last[1] === i - 1) last[1] = i; else out.push([i, i]);
+    });
+    return out.map(([a, b]) => (a === b ? sd(s.dates[a]) : `${sd(s.dates[a])}~${sd(s.dates[b])} ${F('({0}일)', b - a + 1)}`)).join(', ');
+  };
+  const high = runs((m) => m >= SIGN_THRESHOLD), low = runs((m) => m <= LOW_MOOD);
+  const highSleep = s.got.filter((e) => e.mood >= SIGN_THRESHOLD && e.sleepMin != null).map((e) => e.sleepMin);
+  const rows = [];
+  if (s.mood) {
+    rows.push([T('기분'), F('평균 {0} · 가장 낮은 날 {1} · 가장 높은 날 {2}', signed(Math.round(s.mood.avg)), signed(s.mood.min), signed(s.mood.max))]);
+    if (high) rows.push([F('{0} 이상', signed(SIGN_THRESHOLD)), high]);
+    if (low) rows.push([F('{0} 이하', signed(LOW_MOOD)), low]);
+  }
+  if (s.sleep) rows.push([T('잠'), F('평균 {0} · 가장 짧은 날 {1} · 가장 긴 날 {2}', dur(s.sleep.avg), dur(s.sleep.min), dur(s.sleep.max)) + (highSleep.length >= 2 ? `\n${F('기분이 {0} 이상이던 날은 평균 {1}', signed(SIGN_THRESHOLD), dur(avg(highSleep)))}` : '')]);
+  return rows;
 }
