@@ -255,9 +255,13 @@
   D.LOOKS = [['glasses', '안경'], ['joker', '조커'], ['hurt', '다친 모습'], ['plain', '안경 벗음'], ['think', '생각 중'], ['glare', '안경 반사']];
   const emptyFaces = () => ({ base: null, talk: null, smile: null, wink: null, serious: null, closed: null });
   // 저장된 캐릭터 꺼내기 (없으면 기본값으로 새로 만듦)
+  // 캐릭터별 크기 보정의 처음 값(%). 머리 키를 똑같이 맞추면 사람보다 얼굴이 훨씬 커 보이는 캐릭터만 적어 둠
+  // (모르가나는 머리가 곧 얼굴이라, 머리카락까지 잰 사람 머리와 같은 키로 놓으면 혼자 아주 커 보임). 설정의 '이 캐릭터만 크기 맞추기'로 바꿀 수 있음
+  const CAST_FIT = { morgana: 82 };
+  D.castFit = (id) => CAST_FIT[id] || 100;
   D.castGet = (t, id) => {
     t.cast = t.cast || {};
-    if (!t.cast[id]) { const p = D.CAST.find((c) => c[0] === id) || [id, id, '']; t.cast[id] = { name: p[1], tone: p[2], image: null, faces: emptyFaces(), flip: t.assistant.flip }; }
+    if (!t.cast[id]) { const p = D.CAST.find((c) => c[0] === id) || [id, id, '']; t.cast[id] = { name: p[1], tone: p[2], image: null, faces: emptyFaces(), flip: t.assistant.flip, fitScale: D.castFit(id) }; }
     return t.cast[id];
   };
   // zip 에서 꺼낸 그림으로 캐릭터 하나를 통째로 세팅 (이름·말투·표정)
@@ -275,7 +279,7 @@
     t.cast[cur] = Object.fromEntries(CAST_KEYS.map((k) => [k, t.assistant[k]]));
     const next = D.castGet(t, id);
     for (const k of CAST_KEYS) t.assistant[k] = next[k];
-    if (t.assistant.fitScale == null) t.assistant.fitScale = 100; // 예전에 저장한 캐릭터에는 이 값이 없음
+    if (t.assistant.fitScale == null) t.assistant.fitScale = D.castFit(id); // 예전에 저장한 캐릭터에는 이 값이 없음
     t.castActive = id;
   };
   D.ELEMENTS = ELEMENTS;

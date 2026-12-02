@@ -1302,6 +1302,13 @@
       for (const c of Object.values(state.theme.cast || {})) if (c && c.size === 300) c.size = 400;
       window.diary.saveTheme(state.theme);
     }
+    // 캐릭터별 크기 보정의 처음 값을 한 번 넣어 줌 (이 기능이 생기기 전에 넣어 둔 캐릭터들)
+    if (!state.theme.fitReady) {
+      state.theme.fitReady = true;
+      state.theme.assistant.fitScale = D.castFit(state.theme.castActive || 'ren');
+      for (const [id, c] of Object.entries(state.theme.cast || {})) if (c) c.fitScale = D.castFit(id);
+      window.diary.saveTheme(state.theme);
+    }
     // 비서 4명 말투를 처음 한 번 맞춰 줌 (지금 비서 = 렌)
     if (!state.theme.castReady) {
       state.theme.castReady = true;
