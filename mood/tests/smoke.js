@@ -544,6 +544,11 @@ function seed() {
   check('기분이 뚝 떨어지거나 오른 날의 메모만 그래프 아래 빈 자리에 적힘', noted.length === 2 && noted.includes('회사에서 발표를 망쳤다') && noted.includes('좋은 소식을 들음')
     && await page.$eval('#printout svg.flow-chart', (el) => [...el.querySelectorAll('.flow-note')].every((t) => Number(t.getAttribute('y')) > 196)));
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  // 잠 그래프의 눈금: 12시간 넘게 잔 날이 있으면 그만큼 늘어난다 (15시간 → 16시간까지)
+  await put({ version: 3, entries: Object.fromEntries([day(2, 5), day(1, 5), day(0, 5)].map(([k, e], i) => [k, { ...e, bed: '23:00', wake: i === 1 ? '14:00' : '07:00', sleepMin: i === 1 ? 900 : 480 }])), meds: [], taken: {}, settings: { hintClosed: true } });
+  await page.click('[data-tab=trend]'); await page.click('[data-mode=week]');
+  if (new Date().getDay() === 1) await page.click('[data-act=shift][data-step="-1"]');   // 월요일에는 어제가 지난주라 지난주를 본다
+  check('15시간 잔 날이 있으면 잠 그래프 눈금이 16시간까지 늘어남', (await page.$$eval('.flow svg:not(.flow-chart):not(.flow-strip):not(.flow-x) text', (els) => els.map((x) => x.textContent))).includes('16'));
   await page.click('[data-tab=today]');
 
   // 처음 쓰는 사람: 오늘 화면에 이 앱이 무엇인지 한 줄이 있고, 예시 요약을 볼 수 있다. 예시는 저장되지 않는다.
