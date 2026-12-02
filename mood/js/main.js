@@ -1,8 +1,8 @@
 // 시작점: 누르기·입력 처리와 앱 시작
 import { aiSummary } from './analysis.js';
 import { VERSION } from './config.js';
-import { addDays, today } from './dates.js';
-import { $, app, closeSheet, copyText, enterApp, sheet, sheetOpen, toTop, toast } from './dom.js';
+import { addDays, longDate, today } from './dates.js';
+import { $, app, closeSheet, copyText, enterApp, esc, sheet, sheetOpen, toTop, toast } from './dom.js';
 import { exportData, giveFile, hasAlarms, importData, makeIcs, remind, snoozeBackup } from './files.js';
 import { F, T } from './i18n.js';
 import { lockNow, removePin, setPin } from './lock.js';
@@ -12,7 +12,7 @@ import { countVisit } from './count.js';
 import { render } from './render.js';
 import { onSwipe, slide } from './swipe.js';
 import { clinicView, standalone, trend, ui } from './state.js';
-import { CARE_ITEMS } from './constants.js';
+import { CARE_ITEMS, signed } from './constants.js';
 import { careOn, careUnasked, db, save } from './store.js';
 import { applyFont, applyTheme, themeQuery } from './theme.js';
 import { aiHtml, clinicData, clinicDays, clinicSince, openAiKey, openLog, summaryText } from './views/clinic.js';
@@ -448,6 +448,16 @@ onSwipe(sheet, {
 });
 
 // 흐름 그래프에서 날짜 칸을 누르면 그날 값을 보여 준다
+// 요약 화면의 그래프 아래에 적힌 메모(잘려 있을 수 있다)를 누르면 그날의 메모 전체를 그림 바로 아래에 보여 준다. 같은 글을 다시 누르면 닫힌다.
+sheet.addEventListener('click', (ev) => {
+  const note = ev.target.closest('.flow-note'), box = $('#note-full');
+  if (!note || !box) return;
+  const date = note.dataset.date, e = db.entries[date];
+  if (!e || (!box.hidden && box.dataset.date === date)) { box.hidden = true; return; }
+  box.dataset.date = date;
+  box.innerHTML = `<div class="li say note"><small>${longDate(date)}${e.mood == null ? '' : ` · ${T('기분')} ${signed(e.mood)}`}</small>${esc(e.note || '')}</div>`;
+  box.hidden = false;
+});
 app.addEventListener('click', (ev) => {
   const plot = ev.target.closest('.plot');
   if (!plot) return;

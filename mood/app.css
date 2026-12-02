@@ -371,6 +371,9 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
 /* 제목 오른쪽에 작은 단추(숨기기 등)가 붙는 줄 */
 .show .sec, .sec.row { display: flex; justify-content: space-between; align-items: baseline; }
 .sec .hide { color: var(--faint); font-size: calc(12px * var(--fs, 1.12)); padding: 2px 0 2px 12px; }
+.show .flow-note { cursor: pointer; }
+/* 그래프의 메모를 눌렀을 때 뜨는 그날의 메모 전체: 그림을 보던 자리에서 바로 읽히게 화면 아래쪽에 붙어 있는다 */
+.show #note-full { position: sticky; bottom: 14px; z-index: 2; margin-top: 10px; background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .show .yrow span { font-size: calc(14px * var(--fs, 1.12)); }
 .show .li { align-items: flex-start; }
 .show .li .lk { flex: none; max-width: 45%; }

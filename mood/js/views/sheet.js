@@ -109,15 +109,18 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
   const impacts = !anyImpact || !on('impact') || !shown.some(([k]) => k === 'mood') ? '' : cols.map((c, i) => (c.impact && c.mood != null
     ? `<circle class="flow-impact" cx="${cx(i).toFixed(1)}" cy="${yS(c.mood).toFixed(1)}" r="${c.impact > 1 ? 6.2 : 4.4}" stroke-width="2.2" style="stroke:${c.impact > 1 ? 'var(--bg)' : accent};fill:${c.impact > 1 ? accent : 'var(--bg)'}"/>` : '')).join('');
   // 기분이 갑자기 달라진 날의 메모. "갑자기"는 앞의 기록(사흘 안)보다 JUMP 이상 내려가거나 올라간 날로 본다 (근거 없이 내가 정한 기준).
-  // 글은 그래프를 가리지 않게 그래프 아래(잠 그래프와의 사이)에 띄운 빈 자리에 적고, 그 점에서 가는 줄을 내려 잇는다. 옆의 글과 겹치면 줄을 바꿔 세 줄까지 쌓는다.
+  // 글은 그래프를 가리지 않게 그래프 아래(잠 그래프와의 사이)에 띄운 빈 자리에 적고, 그 점에서 가는 줄을 내려 잇는다. 옆의 글과 겹치면 줄을 바꿔 세 줄(좁은 화면은 네 줄)까지 쌓는다.
+  // 글은 자리가 좁아 잘리므로, 요약 화면에서는 글을 누르면 그날의 메모 전체가 그림 아래에 뜬다 (main.js의 noteFull).
   // 거쳐 온 것: 그래프 안에 글을 적었더니 폰에서 그래프를 가렸고, 번호만 찍고 글을 따로 적었더니 번호를 찾아 읽어야 해서 읽기 어려웠다 (2026-12-01).
-  const JUMP = 2, MAX_NOTES = 6, ROWS = 3, fsn = 10 * scale, rowH = fsn + 6, NOTE_LEN = W < 420 ? 11 : 18;
+  const JUMP = 2, MAX_NOTES = 6, ROWS = W < 420 ? 4 : 3, fsn = 10 * scale, rowH = fsn + 6, NOTE_LEN = W < 420 ? 9 : 18;
   const brief = (note) => { const t = String(note).split(/[.\n!?,·]/)[0].trim(); return t.length > NOTE_LEN ? `${t.slice(0, NOTE_LEN - 1)}…` : t; };
-  const noteW = (t) => t.length * fsn * 0.95 + 4;
+  // 글 앞에 날짜를 붙인다 ("11/27 …"): 어느 날의 메모인지, 아래 메모 목록의 어느 줄과 같은 것인지 바로 맞춰 볼 수 있게 (그 점의 날짜가 불명확하다고 함, 2026-12-02)
+  const dayOf = (date) => { const [, m, d] = date.split('-'); return `${Number(m)}/${Number(d)}`; };
+  const noteW = (t) => (t.length + 3.5) * fsn * 0.95 + 4;
   const jumps = !callouts || !shown.some(([k]) => k === 'mood') ? [] : cols.map((c, i) => {
     if (c.mood == null || !c.note) return null;
     const before = cols.slice(Math.max(0, i - 3), i).reverse().find((p) => p.mood != null);
-    return before && Math.abs(c.mood - before.mood) >= JUMP ? { i, by: Math.abs(c.mood - before.mood), text: brief(c.note) } : null;
+    return before && Math.abs(c.mood - before.mood) >= JUMP ? { i, by: Math.abs(c.mood - before.mood), date: c.start, text: brief(c.note) } : null;
   }).filter((d) => d && d.text).sort((x, y) => y.by - x.by).slice(0, MAX_NOTES);
   // 크게 달라진 날부터 자리를 잡는다: 글의 가운데는 그 점의 바로 아래(그림 밖으로 나가면 안쪽으로 당김), 줄은 겹치지 않는 가장 윗줄. 세 줄에 다 겹치면 뺀다.
   const placed = [];
@@ -132,7 +135,7 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
     const x = cx(i), y = yS(cols[i].mood);
     return `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + 5).toFixed(1)}" y2="${(bandTop + row * rowH + 1).toFixed(1)}" stroke-width="0.8" stroke-dasharray="2 2.5" style="stroke:var(--muted)"/>
       <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" stroke-width="1.6" style="fill:${accent};stroke:var(--bg)"/>`;
-  }).join('') + placed.map(({ tx, row, text }) => `<text class="flow-note" x="${tx.toFixed(1)}" y="${(bandTop + row * rowH + fsn + 1).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" stroke-width="3.5" stroke-linejoin="round" style="fill:var(--text);stroke:var(--bg);paint-order:stroke">${esc(text)}</text>`).join('');
+  }).join('') + placed.map(({ tx, row, text, date }) => `<text class="flow-note" data-date="${date}" x="${tx.toFixed(1)}" y="${(bandTop + row * rowH + fsn + 1).toFixed(1)}" font-size="${fsn.toFixed(1)}" text-anchor="middle" stroke-width="3.5" stroke-linejoin="round" style="fill:var(--text);stroke:var(--bg);paint-order:stroke"><tspan style="fill:var(--muted)">${dayOf(date)}</tspan> ${esc(text)}</text>`).join('');
   const chart = !shown.length ? '' : svg(H + 6 + band, `${vlines(H)}${grid((tall ? [1, 3, 5, 7, 9] : [0, 5, 10]).map((v) => [v, signed(v)]), yS)}<line class="flow-zero" x1="0" x2="${W}" y1="${yS(MID).toFixed(1)}" y2="${yS(MID).toFixed(1)}" style="stroke:var(--faint)"/>${marks}
     ${shown.map(([k, , w, style]) => line(k, yS, w, style)).join('')}${impacts}${notes}`, 'flow-chart');
 

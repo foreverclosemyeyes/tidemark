@@ -554,10 +554,15 @@ function seed() {
   await put({ version: 3, entries: Object.fromEntries([day(6, 8), day(5, 4, '회사에서 발표를 망쳤다. 그래서 하루 종일 누워 있었음'), day(4, 7), day(3, 6, '조금 피곤'), day(2, 8, '좋은 소식을 들음'), day(1, 3), day(0, 7)]), meds: [], taken: {}, settings: { hintClosed: true } });
   await page.click('[data-tab=clinic]');
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  const noted = await page.$$eval('#printout .flow-note', (els) => els.map((e) => e.textContent));
-  check('기분이 뚝 떨어지거나 오른 날의 메모만 그래프 아래 빈 자리에 적힘', noted.length === 2 && noted.includes('회사에서 발표를 망쳤다') && noted.includes('좋은 소식을 들음')
+  const noted = await page.$$eval('#printout .flow-note', (els) => els.map((e) => e.textContent.replace(/^\d+\/\d+ /, '')));
+  check('기분이 뚝 떨어지거나 오른 날의 메모만 그래프 아래 빈 자리에 날짜와 함께 적힘', noted.length === 2 && noted.includes('회사에서 발표를 망쳤다') && noted.includes('좋은 소식을 들음') && /^\d+\/\d+ /.test(await page.textContent('#printout .flow-note'))
     && await page.$eval('#printout svg.flow-chart', (el) => [...el.querySelectorAll('.flow-note')].every((t) => Number(t.getAttribute('y')) > 196)));
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  // 요약 화면에서 그래프 아래의 메모를 누르면 그날의 메모 전체가 뜬다 (그래프에는 잘려서 적힌다)
+  await page.click('[data-act=showSummary]'); await page.waitForSelector('#sheet .show .flow-note');
+  await page.evaluate(() => document.querySelector('#sheet .flow-note').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  check('요약 화면에서 그래프의 메모를 누르면 그날 메모 전체와 날짜가 뜸', await page.isVisible('#note-full') && (await text('#note-full')).includes('그래서 하루 종일 누워 있었음') && /월 \d+일/.test(await text('#note-full')));
+  await page.click('#sheet [data-act=close]'); await page.waitForTimeout(350);
   // 잠 그래프의 눈금: 12시간 넘게 잔 날이 있으면 그만큼 늘어난다 (15시간 → 16시간까지)
   await put({ version: 3, entries: Object.fromEntries([day(2, 5), day(1, 5), day(0, 5)].map(([k, e], i) => [k, { ...e, bed: '23:00', wake: i === 1 ? '14:00' : '07:00', sleepMin: i === 1 ? 900 : 480 }])), meds: [], taken: {}, settings: { hintClosed: true } });
   await page.click('[data-tab=trend]'); await page.click('[data-mode=week]');

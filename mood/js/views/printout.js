@@ -84,7 +84,7 @@ export function openSummary(days, since) {
     </div>
     <p class="secnote top-note">${p.period}<br>${T('두 손가락으로 벌리면 크게 볼 수 있어요.')}</p>
     ${p.talk.length ? `<div class="sec">${T('진료 때 말하고 싶은 것')}${hide('talk')}</div><section class="card list">${p.talk.map((x, i) => `<div class="li say"><b>${i + 1}.</b> ${esc(x)}</div>`).join('')}</section>` : ''}
-    ${p.figure.body ? `<div class="flowkeys">${p.figure.keys}</div><section class="card flow">${p.figure.body}</section>` : ''}
+    ${p.figure.body ? `<div class="flowkeys">${p.figure.keys}</div><section class="card flow">${p.figure.body}</section><section class="card list" id="note-full" hidden></section>` : ''}
     ${p.blocks.map(block).join('')}
     ${p.hidden.length ? `<div class="sec">${T('숨긴 것 (누르면 다시 보여요)')}</div><div class="flowkeys">${p.hidden.map(([k, title]) => `<button type="button" data-act="sumToggle" data-k="${k}" aria-pressed="false">${title}</button>`).join('')}</div>` : ''}
     <p class="foot">${footText()}</p>
