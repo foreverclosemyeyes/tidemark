@@ -677,7 +677,7 @@ body.layout-bigcal #assistant { align-items: flex-end; min-height: 0; position: 
    틀 = 칸(정사각형) 위에서 --fr-top 에 머리 꼭대기, 머리 키는 칸의 --fr-head (× 캐릭터별 보정 --asst-fit), 머리 가운데는 왼쪽에서 --fr-cx.
    몸은 아래로 이어지다 칸 바닥에서 잘림. 몸이 짧아 바닥에 못 닿는 그림은 키우지 않고 바닥에 붙여 내려 놓음 (머리 크기는 늘 같게. 바닥이 떠 보이지 않게).
    --nw/--nh 그림 크기 · --by/--bh 보이는 부분의 위 끝과 키 · --hh 머리 키 · --hcx 머리 가운데 (모두 그림의 픽셀) */
-#asst-figure { --fr-top: .14; --fr-head: .56; --fr-cx: .32; clip-path: inset(-300% -300% 0 -300%); }
+#asst-figure { --fr-top: .14; --fr-head: .56; --fr-cx: .32; clip-path: inset(-300% -300% min(0px, var(--asst-y, 0px)) -300%); /* 위로 올려 놓으면 그만큼 아래로 더 보여 줌 (잘린 바닥이 떠 보이지 않게) */ }
 /* 스킨 말풍선은 캐릭터 칸의 오른쪽 밖에서 시작해서 머리를 더 크게 둘 수 있음. 스킨이 없을 때는 말풍선이 칸의 64% 자리에서 시작하므로
    머리가 그 왼쪽에 다 들어오게 작게, 왼쪽으로 둠 (재 본 머리 폭은 머리 키의 0.85~1.0배) */
 body.skin-bubble #asst-figure { --fr-top: .16; --fr-head: .64; --fr-cx: .47; }

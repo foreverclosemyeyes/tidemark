@@ -281,6 +281,9 @@
     for (const k of CAST_KEYS) t.assistant[k] = next[k];
     if (t.assistant.fitScale == null) t.assistant.fitScale = D.castFit(id); // 예전에 저장한 캐릭터에는 이 값이 없음
     t.castActive = id;
+    // 캐릭터마다 다른 값(크기 보정 · 좌우 뒤집기)은 화면 변수로 나가므로 바로 다시 내보냄.
+    // 안 그러면 앞 캐릭터의 값이 남아서, 한 캐릭터의 크기를 바꾸면 다른 캐릭터도 따라 바뀐 것처럼 보임
+    if (D.theme && D.theme.apply) D.theme.apply(t);
   };
   D.ELEMENTS = ELEMENTS;
   D.PALETTES = PALETTES;
