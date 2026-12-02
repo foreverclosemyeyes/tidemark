@@ -368,8 +368,9 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
 .pickkeys { margin: 0 0 14px; }
 /* 의사에게 보여 주는 화면: 딱지를 눌러 선·줄을 끄고, 묶음 제목 옆의 "숨기기"로 묶음을 뺀다 */
 .show .flowkeys { margin: 20px 4px 8px; }
-.show .sec { display: flex; justify-content: space-between; align-items: baseline; }
-.show .sec .hide { color: var(--faint); font-size: calc(12px * var(--fs, 1.12)); padding: 2px 0 2px 12px; }
+/* 제목 오른쪽에 작은 단추(숨기기 등)가 붙는 줄 */
+.show .sec, .sec.row { display: flex; justify-content: space-between; align-items: baseline; }
+.sec .hide { color: var(--faint); font-size: calc(12px * var(--fs, 1.12)); padding: 2px 0 2px 12px; }
 .show .li { align-items: flex-start; }
 .show .li .lk { flex: none; max-width: 45%; }
 .show .li .lv { text-align: right; }

@@ -126,9 +126,10 @@ export function viewClinic() {
         <button class="mini" data-act="clinicNoteAdd">${T('추가')}</button></div>
     </section>
 
-    <div class="sec">${T('진료 · 약 변경 기록')}</div>
+    <div class="sec row">${T('진료 · 약 변경 기록')}${c.log.length ? `<button type="button" class="hide" data-act="logHide" aria-pressed="${!!db.settings.logHidden}">${db.settings.logHidden ? T('보이기') : T('숨기기')}</button>` : ''}</div>
     <section class="card list" id="log">
-      ${c.log.map((x, i) => `<div class="li">${fold(`${shortDate(x.date)} · ${kindName(x.kind)}`, esc(x.text))}${del('logDel', i)}</div>`).reverse().join('')}
+      ${db.settings.logHidden && c.log.length ? `<div class="li say mut">${F('기록 {0}개를 숨겨 두었어요.', c.log.length)}</div>`
+    : c.log.map((x, i) => `<div class="li">${fold(`${shortDate(x.date)} · ${kindName(x.kind)}`, esc(x.text))}<button class="txt dim" data-act="logEdit" data-i="${i}">${T('수정')}</button>${del('logDel', i)}</div>`).reverse().join('')}
       <div class="li logadd"><button class="mini" data-act="logAdd" data-kind="visit">${T('+ 진료 메모')}</button>
         <button class="mini" data-act="logAdd" data-kind="med">${T('+ 약 바꾼 날')}</button></div>
     </section>
@@ -177,17 +178,18 @@ export function viewClinic() {
     <p class="foot">${DISCLAIMER}</p>`;
 }
 
-// 진료 메모 / 약 바꾼 날을 적는 화면
-export function openLog(kind) {
+// 진료 메모 / 약 바꾼 날을 적는 화면. i를 주면 적어 둔 그 기록을 고친다.
+export function openLog(kind, i) {
+  const old = i == null ? null : clinicData().log[i];
   sheet.innerHTML = `<div class="sheet-in">
     <div class="sheet-top">
       <button class="txt" data-act="close">${T('취소')}</button>
       <div class="st"><b>${kind === 'med' ? T('약 바꾼 날') : T('진료 메모')}</b></div>
-      <button class="txt strong" data-act="logSave" data-kind="${kind}">${T('저장')}</button>
+      <button class="txt strong" data-act="logSave" data-kind="${kind}"${old ? ` data-i="${i}"` : ''}>${T('저장')}</button>
     </div>
     <section class="card list">
-      <label class="li"><span class="lk">${T('날짜')}</span><input type="date" id="l-date" value="${today()}" max="${today()}"></label>
-      <div class="li"><textarea id="l-text" rows="4" maxlength="500" placeholder="${kind === 'med' ? T('예: 브린텔릭스 10mg → 15mg') : T('의사가 한 말, 바뀐 처방, 다음에 할 것')}"></textarea></div>
+      <label class="li"><span class="lk">${T('날짜')}</span><input type="date" id="l-date" value="${old ? old.date : today()}" max="${today()}"></label>
+      <div class="li"><textarea id="l-text" rows="4" maxlength="500" placeholder="${kind === 'med' ? T('예: 브린텔릭스 10mg → 15mg') : T('의사가 한 말, 바뀐 처방, 다음에 할 것')}">${old ? esc(old.text || '') : ''}</textarea></div>
     </section>
     <p class="secnote">${kind === 'med' ? T('흐름 그래프의 그날 자리에 세로선으로 표시돼요.') : T('적어 두면 요약을 “진료 후” 기간으로 뽑을 수 있어요.')}</p>
   </div>`;

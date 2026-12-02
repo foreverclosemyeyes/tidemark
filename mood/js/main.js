@@ -238,11 +238,16 @@ const actions = {
   // AI가 짚어 준 줄을 "진료 때 말할 것"에 더한다
   aiTalkAdd: (el) => { clinicData().notes.push(el.dataset.t); save(); render(); toast(T('진료 때 말할 것에 더했어요')); },
   logAdd: (el) => openLog(el.dataset.kind),
+  // 적어 둔 진료 메모 · 약 바꾼 날을 고친다
+  logEdit: (el) => { const i = Number(el.dataset.i), x = clinicData().log[i]; if (x) openLog(x.kind, i); },
+  // 진료 · 약 변경 기록을 가려 두거나 다시 보인다 (폰을 남에게 보여 줄 때. 고른 상태는 남는다)
+  logHide: () => { db.settings.logHidden = !db.settings.logHidden; save(); render(); },
   logSave: (el) => {
     const date = $('#l-date').value, text = $('#l-text').value.trim(), kind = el.dataset.kind;
     if (!date) return;
     if (kind === 'med' && !text) { toast(T('무엇이 바뀌었는지 적어 주세요')); return; }
     const log = clinicData().log;
+    if (el.dataset.i != null) log.splice(Number(el.dataset.i), 1);   // 고치는 중이면 예전 것을 빼고 새로 넣는다 (날짜가 바뀌면 자리도 바뀐다)
     log.push({ date, kind, text });
     log.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     save(); closeSheet(); render();

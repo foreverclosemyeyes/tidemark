@@ -304,6 +304,18 @@ function seed() {
   await page.fill('#l-text', '브린텔릭스 10mg → 15mg');
   await page.click('[data-act=logSave]');
   check('약 바꾼 날이 기록됨', (await store()).clinic.log[0].kind === 'med' && (await text('#log')).includes('10mg → 15mg'));
+  // 적어 둔 기록을 고치고, 가려 두고, 다시 보인다 (가려 둔 상태는 다시 열어도 남는다)
+  await page.click('#log [data-act=logEdit]');
+  check('수정을 누르면 적어 둔 내용이 채워진 채로 열림', (await page.inputValue('#l-text')) === '브린텔릭스 10mg → 15mg');
+  await page.fill('#l-text', '브린텔릭스 10mg → 20mg'); await page.click('[data-act=logSave]');
+  check('고친 내용이 그 기록에 저장됨 (새로 늘지 않음)', (await store()).clinic.log.length === 1 && (await store()).clinic.log[0].text === '브린텔릭스 10mg → 20mg');
+  await page.click('[data-act=logHide]');
+  check('숨기기를 누르면 기록 내용이 가려짐', !(await text('#log')).includes('10mg') && (await text('#log')).includes('숨겨 두었어요') && (await store()).settings.logHidden === true);
+  await page.reload(); await page.waitForSelector('h1'); await page.click('[data-tab=clinic]');
+  await page.click('[data-act=clinicWeeks][data-w="1"]');   // 다시 열면 요약 기간 고른 것이 풀리므로 앞에서 골라 둔 1주로 되돌린다
+  check('가려 둔 상태는 다시 열어도 남고, 보이기를 누르면 돌아옴', !(await text('#log')).includes('10mg'));
+  await page.click('[data-act=logHide]');
+  await page.click('#log [data-act=logEdit]'); await page.fill('#l-text', '브린텔릭스 10mg → 15mg'); await page.click('[data-act=logSave]');
   await page.click('[data-tab=trend]'); await page.click('[data-mode=week]');
   check('약 바꾼 날이 흐름 그래프에 세로선으로 표시됨', (await text('.flowkeys')).includes('약 변경') && (await page.$$('.flow svg.flow-chart line[stroke-opacity="0.8"]')).length === 1);
   await page.click('[data-tab=clinic]');
