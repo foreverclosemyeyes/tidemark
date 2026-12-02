@@ -981,6 +981,7 @@ function idleSeconds() { try { return powerMonitor.getSystemIdleTime(); } catch 
 function tick() {
   const idle = idleSeconds();
   if (asleep || locked || idle >= IDLE_GONE_S) return; // 돌아오면(다음 15초 안에) 날짜 넘어감·맞추기를 이어서 함
+  maybeCheckUpdate();
   const now = new Date();
   const t = isoOf(now);
   if (t !== state.today) {
@@ -1009,6 +1010,7 @@ function tick() {
 function showWindow() {
   if (!win || win.isDestroyed()) createWindow(true);
   else { win.show(); win.focus(); }
+  maybeCheckUpdate(UPDATE_ON_SHOW);
   if (process.platform === 'darwin') app.dock && app.dock.show();
 }
 
@@ -1038,6 +1040,7 @@ function createWindow(show) {
   win.on('resize', fitZoom);
   win.webContents.on('did-finish-load', fitZoom);
   win.on('move', saveBounds);
+  win.on('focus', () => maybeCheckUpdate(UPDATE_ON_SHOW)); // 다른 일 하다가 창으로 돌아왔을 때
   win.on('close', (e) => {
     if (!quitting) {
       e.preventDefault();
@@ -1371,26 +1374,44 @@ async function detectClaude() {
 
 // ---------- 업데이트 ----------
 let updateState = { current: app.getVersion(), available: false };
-async function checkUpdate() {
-  if (!app.isPackaged) { updateState = { current: app.getVersion(), available: false, note: '개발용 실행' }; push('update', updateState); return updateState; }
-  try {
-    updateState = { ...(await updater.check({ app, token: secrets.get('github') })), checkedAt: new Date().toISOString() };
-  } catch (e) {
-    log('update check', e);
-    updateState = { current: app.getVersion(), available: false, error: e.friendly || e.message };
-  }
-  push('update', updateState);
-  return updateState;
+// 새 버전 확인: 켤 때 한 번만 보면 앱을 껐다 켜야 UPDATE 버튼이 뜬다 → 쓰는 동안 20분마다, 창을 다시 볼 때는 5분만 지나도 다시 확인.
+// (예전의 6시간 타이머는 컴퓨터가 자는 동안 멈춰서 사실상 돌지 않았음). 확인에 실패했으면 5분 뒤에 다시
+const UPDATE_EVERY = 20 * 60 * 1000, UPDATE_ON_SHOW = 5 * 60 * 1000;
+let updateCheckedAt = 0, updateChecking = null, updateInstalling = false;
+function checkUpdate() {
+  updateCheckedAt = Date.now();
+  if (!app.isPackaged) { updateState = { current: app.getVersion(), available: false, note: '개발용 실행' }; push('update', updateState); return Promise.resolve(updateState); }
+  if (updateChecking) return updateChecking; // 겹쳐서 두 번 묻지 않음
+  updateChecking = (async () => {
+    try {
+      updateState = { ...(await updater.check({ app, token: secrets.get('github') })), checkedAt: new Date().toISOString() };
+    } catch (e) {
+      log('update check', e);
+      updateState = { current: app.getVersion(), available: false, error: e.friendly || e.message };
+      updateCheckedAt = Date.now() - UPDATE_EVERY + UPDATE_ON_SHOW;
+    }
+    push('update', updateState);
+    return updateState;
+  })().finally(() => { updateChecking = null; });
+  return updateChecking;
+}
+// 마지막 확인이 maxAge 보다 오래됐으면 다시 확인 (설치하는 중에는 건드리지 않음)
+function maybeCheckUpdate(maxAge = UPDATE_EVERY) {
+  if (updateInstalling || Date.now() - updateCheckedAt < maxAge) return;
+  checkUpdate();
 }
 async function installUpdate() {
   try {
+    updateInstalling = true;
     push('update', { ...updateState, installing: true, progress: 0 });
     const r = await updater.install({ app, token: secrets.get('github'), workDir: path.join(app.getPath('userData'), 'update'),
       onProgress: (p) => push('update', { ...updateState, installing: true, progress: p }) });
     if (r.quit) { store.saveNow(); cache.saveNow(); quitting = true; setTimeout(() => app.quit(), 300); }
+    else updateInstalling = false; // 앱이 꺼지지 않는 설치 방식이면 다시 확인할 수 있게
     return { ok: true };
   } catch (e) {
     log('update install', e);
+    updateInstalling = false;
     updateState = { ...updateState, installing: false, error: e.friendly || e.message };
     push('update', updateState);
     return { ok: false, message: updateState.error };
@@ -1474,8 +1495,7 @@ app.whenReady().then(() => {
 
   sync(true);
   setInterval(tick, 15 * 1000);
-  setTimeout(checkUpdate, 8000);
-  setInterval(checkUpdate, 6 * 60 * 60 * 1000);
+  setTimeout(checkUpdate, 8000); // 그 뒤로는 tick 과 창을 다시 볼 때 maybeCheckUpdate 가 맡음
   powerMonitor.on('suspend', () => { asleep = true; });
   powerMonitor.on('lock-screen', () => { locked = true; });
   powerMonitor.on('resume', () => { asleep = false; setTimeout(tick, 8000); }); // 깨어난 직후엔 인터넷이 아직 안 붙어 있을 수 있음
