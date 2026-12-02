@@ -1340,6 +1340,12 @@
       }
       window.diary.saveTheme(state.theme);
     }
+    // 캐릭터 말투를 실제 대사에 맞춰 다시 쓴 것으로 한 번 바꿔 줌 (손으로 고쳐 둔 말투는 그대로)
+    if (!state.theme.toneV2) {
+      state.theme.toneV2 = true;
+      D.refreshTones(state.theme);
+      window.diary.saveTheme(state.theme);
+    }
     D.theme.apply(state.theme);
     renderAll();
     D.settings && D.settings.init();
