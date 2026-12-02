@@ -13,6 +13,7 @@ import { clinicData, shortDate, summaryRows } from './clinic.js';
 import { columns, flowSource, sheetHtml } from './sheet.js';
 
 const PAGE = 600;   // 종이의 그림 너비 (가로 A4의 왼쪽 단 너비쯤). 그림은 단 너비에 맞춰 늘거나 준다.
+const BIG = 1.3;     // 요약 화면의 그림 글씨를 키우는 배수 (근거 없이 눈으로 정함)
 const DAILY = 10;   // 이 날 수까지는 날마다 날짜를 적고, 넘으면 일요일마다 적는다
 
 // 화면 · 종이 · 그림(picture.js)이 같이 쓰는 내용. days: 오늘까지 며칠을 담을지. since: "지난 진료부터"로 뽑을 때 그 진료일 (아니면 ''). width·scale: 그림 너비와 글자 크기 배수.
@@ -70,7 +71,8 @@ export function printoutHtml(days, since) {
 // 보여 주기 전에 필요 없는 것을 여기서 바로 끈다: 그림 위의 딱지를 누르면 그 선·줄이 꺼지고(흐름 탭과 같은 설정), 묶음 제목 옆의 "숨기기"를 누르면 그 묶음이 빠진다.
 // 숨긴 묶음은 맨 아래에 이름이 남아서 누르면 다시 나온다.
 export function openSummary(days, since) {
-  const scale = fontScale(), p = summaryParts(days, since, Math.max(200, Math.min(sheet.clientWidth || window.innerWidth, 480) - 32 - 32), scale);
+  // 남이 내 폰을 들여다보는 화면이라 그림의 글씨(눈금·날짜·메모)를 다른 화면보다 크게 그린다 (작아서 보기 힘들겠다고 함, 2026-12-02)
+  const scale = fontScale() * BIG, p = summaryParts(days, since, Math.max(200, Math.min(sheet.clientWidth || window.innerWidth, 480) - 32 - 32), scale);
   const hide = (k) => `<button type="button" class="hide" data-act="sumToggle" data-k="${k}">${T('숨기기')}</button>`;
   const block = ([k, title, rows]) => `<div class="sec">${title}${hide(k)}</div><section class="card list">${rows.map(([a, b, kind]) => (kind === 'note'
     ? `<div class="li say note"><small>${a}</small>${b}</div>` : `<div class="li"><span class="lk">${a}</span><span class="lv">${b}</span></div>`)).join('')}</section>`;

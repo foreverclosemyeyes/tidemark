@@ -371,6 +371,7 @@ button.lk.talk { text-align: left; color: var(--text); font: inherit; }
 /* 제목 오른쪽에 작은 단추(숨기기 등)가 붙는 줄 */
 .show .sec, .sec.row { display: flex; justify-content: space-between; align-items: baseline; }
 .sec .hide { color: var(--faint); font-size: calc(12px * var(--fs, 1.12)); padding: 2px 0 2px 12px; }
+.show .yrow span { font-size: calc(14px * var(--fs, 1.12)); }
 .show .li { align-items: flex-start; }
 .show .li .lk { flex: none; max-width: 45%; }
 .show .li .lv { text-align: right; }

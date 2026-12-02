@@ -140,7 +140,7 @@ export function sheetHtml({ cols, width, labels = [], guides = [], sundays = [],
   // (12시간에서 잘려 보였다. 주말에 15시간씩 자기도 한다고 해서 늘림, 2026-12-02. 20시간을 넘는 값은 맨 위에 붙는다).
   const longest = Math.max(0, ...cols.map((c) => c.sleep || 0)), topH = longest > 960 ? 20 : longest > 720 ? 16 : 12, top = topH * 60;
   const SH = tall ? 64 : 54, yZ = (m) => 4 + (1 - Math.min(m, top) / top) * (SH - 8);
-  const sleep = itemOn('sleep') && on('sleep') ? `<div class="yrow"><span>${T('수면')}</span></div>${svg(SH, `${vlines(SH)}${grid((tall ? [0, 1, 2, 3, 4] : [0, 2, 4]).map((k) => k * topH / 4).map((h) => [h * 60, String(h)]), yZ)}${line('sleep', yZ, 2, 'style="stroke:var(--ink)"')}`)}` : '';
+  const sleep = itemOn('sleep') && on('sleep') ? `<div class="yrow"><span>${T('수면')}</span></div>${svg(SH, `${vlines(SH)}${grid((tall && scale < 1.2 ? [0, 1, 2, 3, 4] : [0, 2, 4]).map((k) => k * topH / 4).map((h) => [h * 60, String(h)]), yZ)}${line('sleep', yZ, 2, 'style="stroke:var(--ink)"')}`)}` : '';
 
   // 3. 증상 줄: 위의 선들과 같은 말투로, 단계(0~4)를 부드러운 선과 그 아래 옅은 면으로 그린다. 높이 솟은 곳이 심했던 때다.
   // 스트레스·불안은 늘 있고, 나머지는 이 기간에 한 번이라도 있었을 때만.
