@@ -262,7 +262,7 @@
     const ty = (rh * fy - ih) / 2 + 2;
     inner.style.transform = `translate(${(bw - iw) / 2}px, ${ty}px) scale(${(fx * 0.99).toFixed(4)}, ${(fy * 0.99).toFixed(4)}) rotate(${t}deg)`;
   }
-  window.addEventListener('resize', () => { fitBigCal(); D.fitHeads(); });
+  window.addEventListener('resize', () => { fitBigCal(); D.fitHeads(); D.markCut(); });
   D.fitBigCal = fitBigCal;
 
   // ---------- 오른쪽 ----------
@@ -301,9 +301,36 @@
     setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
   }
   let drag = null; // 끌고 있는 체크리스트 항목 { id, ids: 같은 목록의 id 들 }
+  // 한 줄에 다 안 들어가는 글: 줄 끝의 ▾ 를 누르면 그 줄만 아래로 펼쳐짐 (다시 누르면 접힘)
+  const openTodos = new Set(); // 펼쳐 둔 항목 id
+  function markCut() {
+    for (const row of document.querySelectorAll('#record-list .todo')) {
+      const txt = row.querySelector('.txt'); if (!txt) continue; // 글을 고치는 중인 줄
+      let more = row.querySelector('.todo-more');
+      const open = row.classList.contains('open');
+      if (!open && more) { more.remove(); more = null; } // 단추를 빼고 재야 단추 자리 때문에 잘린 것으로 보지 않음
+      if (!open && txt.scrollWidth <= txt.clientWidth + 1) continue;
+      if (!more) {
+        more = h('button', 'todo-more');
+        more.onclick = (e) => {
+          e.stopPropagation();
+          const now = !row.classList.contains('open');
+          row.classList.toggle('open', now);
+          if (now) openTodos.add(row.dataset.id); else openTodos.delete(row.dataset.id);
+          markCut();
+        };
+        txt.after(more);
+      }
+      more.textContent = open ? '▴' : '▾';
+      more.title = open ? '한 줄로 접기' : '글 전체 펼치기';
+    }
+  }
+  D.markCut = markCut;
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(markCut); // 글씨체가 늦게 실리면 글 폭이 달라짐
   function todoNode(item, siblings) {
     const wrap = document.createDocumentFragment();
-    const row = h('div', 'todo' + (item.checked ? ' done' : ''));
+    const row = h('div', 'todo' + (item.checked ? ' done' : '') + (openTodos.has(String(item.id)) ? ' open' : ''));
+    row.dataset.id = item.id;
     row.append(h('span', 'box', item.checked ? '✓' : ''));
     row.append(S('checklist', item.text, 'txt'));
     row.querySelector('.txt').title = item.text;
@@ -328,6 +355,7 @@
         if (done) return; done = true;
         const v = inp.value.replace(/\s+/g, ' ').trim();
         inp.replaceWith(txt);
+        markCut();
         if (renderRecord.stale) renderRecord(); // 고치는 동안 미뤄 둔 화면 갱신
         if (!save || !v || v === item.text) return;
         row.classList.add('busy');
@@ -490,6 +518,7 @@
       if (skE) { const im = h('img', 'empty-tag'); im.src = skE; e.prepend(im); }
       list.append(e);
     }
+    markCut();
     const btn = $('#btn-open-notion');
     btn.hidden = quest ? !quest.url : !!state.data.local; // 열 노션 페이지가 없으면 숨김
     btn.disabled = !info;

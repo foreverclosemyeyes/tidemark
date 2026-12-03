@@ -478,10 +478,26 @@ body.layout-bigcal #record[data-tab="log"] .nb-tabs button[data-tab="log"]::befo
 .todo:hover > .todo-ed { opacity: .8; }
 .todo-ed:hover { opacity: 1 !important; background: var(--accent); }
 .todo-ed + .todo-mv, .todo-ed + .todo-del { margin-left: 4px; }
-/* 한 줄 노트: 고치기·넘기기·지우기 단추는 마우스를 올린 줄에서만 자리를 차지함.
-   안 보일 때도 자리(단추 3개 + 사이 간격 = 84px)를 잡고 있어서, 칸이 남는데도 글이 일찍 잘렸음 */
-body.layout-bigcal .todo > .todo-ed, body.layout-bigcal .todo > .todo-mv, body.layout-bigcal .todo > .todo-del { display: none; }
+/* 한 줄 노트: 고치기·넘기기·지우기 단추는 줄 오른쪽 끝에 겹쳐서 뜸 (마우스를 올린 줄에만).
+   전에는 안 보일 때도 자리(단추 3개 + 사이 간격 = 84px)를 잡고 있어서, 칸이 남는데도 글이 일찍 잘렸음.
+   겹쳐 띄우면 마우스를 올려도 글이 밀리지 않음. 단추 둘레는 종이 색으로 둘러 뒤의 글과 구분 */
+body.layout-bigcal .todo { --btn-r: 4px; }
+body.layout-bigcal .todo:has(> .todo-more) { --btn-r: 24px; } /* 펼치기 단추(▾)는 가리지 않게 그 왼쪽에 */
+body.layout-bigcal .todo > .todo-ed, body.layout-bigcal .todo > .todo-mv, body.layout-bigcal .todo > .todo-del { display: none; position: absolute; top: calc(var(--rule) * .5 - 9px); margin: 0; opacity: 1; box-shadow: 0 0 0 3px var(--card); }
 body.layout-bigcal .todo:hover > .todo-ed, body.layout-bigcal .todo:hover > .todo-mv, body.layout-bigcal .todo:hover > .todo-del { display: block; }
+body.layout-bigcal .todo:has(> .todo-edit) > button { display: none; } /* 글을 고치는 동안에는 단추를 치움 */
+body.layout-bigcal .todo > .todo-del { right: var(--btn-r); }
+body.layout-bigcal .todo > .todo-mv { right: calc(var(--btn-r) + 22px); }
+body.layout-bigcal .todo > .todo-ed { right: calc(var(--btn-r) + 44px); }
+body.layout-bigcal .todo > .todo-ed:nth-last-child(2) { right: calc(var(--btn-r) + 22px); } /* 넘기기 단추가 없는 줄(끝낸 일) */
+/* 한 줄에 다 안 들어가는 글: 줄 끝의 ▾ 로 그 줄만 펼침. 펼친 글도 노트 줄에 맞춰 한 줄씩 내려감 */
+.todo-more { flex: none; align-self: flex-end; width: 16px; height: 16px; margin: 0 0 0 -6px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 12px; line-height: 16px; opacity: .7; cursor: pointer; }
+.todo-more:hover { opacity: 1; color: var(--accent); }
+body.layout-bigcal .todo.open, body.layout-bigcal .todo-children .todo.open { height: auto; min-height: var(--rule); padding-bottom: 0; align-items: flex-start; }
+/* 첫 줄의 글·네모·단추가 접었을 때와 같은 자리에 오게: 접힌 줄은 아래 여백(줄 높이의 14%)을 두고 바닥에 붙어 있음 */
+body.layout-bigcal .todo.open .txt { white-space: normal; line-height: var(--rule); position: relative; top: calc(var(--rule) * .36 - .6em); }
+body.layout-bigcal .todo.open .box { margin-top: calc(var(--rule) * .86 - 1.15em - 1px); }
+body.layout-bigcal .todo.open > .todo-more { align-self: flex-start; margin-top: calc(var(--rule) * .86 - 16px); }
 .todo-edit { flex: 1; min-width: 0; font: inherit; font-size: var(--cl-size, 13px); font-weight: 700; color: #0b0b0b; background: #fff; border: 2px solid #0b0b0b; padding: 1px 6px; margin: 0 6px 0 0; outline: 0; }
 /* 딱지: 바깥(오른쪽)으로 갈수록 넓어지는 사다리꼴 */
 body.layout-bigcal .nb-tabs button { font-weight: 900; writing-mode: horizontal-tb; min-height: 0; position: absolute !important; pointer-events: auto; margin: 0 !important; text-align: center !important; opacity: 1 !important; filter: none !important; color: #0b0b0b !important; font-family: "Black Han Sans", "Gasoek One", sans-serif !important; font-size: 14px !important; letter-spacing: .04em !important; box-shadow: none !important; border: 0 !important; background: #0b0b0b !important; isolation: isolate; height: 38px !important; width: 108px !important; padding: 0 6px 0 30px !important; clip-path: polygon(0 16%, 100% 0, 100% 100%, 0 84%) !important; }

@@ -489,6 +489,7 @@ async function chatWithAssistant(text) {
 
 // ---------- 능력치 자동 올리기 ----------
 let statsBusy = Promise.resolve();
+const checkedHere = new Set(); // 이 앱에서 체크한 프로젝트 항목 (처음 보는 프로젝트라도 방금 체크한 건 점수를 줌)
 function updateStats() {
   statsBusy = statsBusy.then(async () => {
     if (store.get('settings', {}).autoStats === false) return;
@@ -501,12 +502,20 @@ function updateStats() {
     if (!store.get('statsStart')) store.set('statsStart', state.today); // 이 날부터 끝낸 일만 점수
     const since = store.get('statsStart');
     for (const w of state.weeks) for (const [date, items] of Object.entries(w.days || {})) { if (date < since) continue; loadedDates.add(date); walk(items, date); }
+    // 프로젝트 체크리스트: 이 컴퓨터에 둔 것은 늘 다 있고, 노션 프로젝트는 목록을 읽어 둔 것만
+    const quest = { done: [], keys: new Set(), today: state.today, seen: store.get('questStatSeen', []), checkedHere };
+    const qwalk = (items, q) => (items || []).forEach((i) => { if (i.checked && i.text) quest.done.push({ id: i.id, text: i.text, q }); qwalk(i.children, q); });
+    for (const [k, items] of Object.entries(store.get('questTodos', {}))) { quest.keys.add(k); qwalk(items, k); }
+    for (const [k, l] of questLists) { if (!l.items || l.loading || l.error) continue; quest.keys.add(k); qwalk(l.items, k); }
+    const seenBefore = quest.seen.length;
     const stats = store.get('stats', {});
     const awards = store.get('statAwards', {});
-    const changes = await statsAuto.award({ doneItems, awards, stats, apiKey: secrets.get('anthropic'), loadedDates });
+    const before = JSON.stringify(awards);
+    const changes = await statsAuto.award({ doneItems, awards, stats, apiKey: secrets.get('anthropic'), loadedDates, quest });
+    if (quest.seen.length !== seenBefore) store.set('questStatSeen', quest.seen);
+    if (JSON.stringify(awards) !== before) store.set('statAwards', awards); // 점수 없이 적어만 둔 기록도 남겨야 다음에 점수로 치지 않음
     if (!changes.length) return;
     store.set('stats', stats);
-    store.set('statAwards', awards);
     push('stats', { stats, changes: changes.slice(-5) });
   }).catch((e) => console.error('[stats]', e));
   return statsBusy;
@@ -773,7 +782,7 @@ function removeQuest(id) {
 function questTodo(change) {
   const all = store.get('questTodos', {});
   const out = change(all);
-  if (out) { store.set('questTodos', all); pushData(); }
+  if (out) { store.set('questTodos', all); pushData(); updateStats(); }
   return out;
 }
 const gone = { ok: false, message: '항목을 못 찾았어요.' };
@@ -949,6 +958,7 @@ async function addTodo(date, text) {
 }
 
 async function toggleTodo(blockId, checked) {
+  if (checked) checkedHere.add(blockId);
   if (QT.isId(blockId)) return questTodo((all) => QT.toggle(all, blockId, checked)) ? { ok: true } : gone;
   setLocalTodo(blockId, checked);
   pendingTodos.set(blockId, checked);
@@ -1330,7 +1340,7 @@ function registerIpc() {
   ipcMain.handle('todo:toggle', (_e, id, checked) => toggleTodo(String(id), !!checked));
   ipcMain.handle('theme:save', (_e, theme) => { store.set('theme', theme); applyAppIcon(); applyTrayIcon(); return true; });
   ipcMain.handle('stats:save', (_e, stats) => { store.set('stats', stats); return true; });
-  ipcMain.handle('stats:reset', () => { store.set('stats', {}); store.set('statAwards', {}); store.set('statsStart', state.today); return {}; });
+  ipcMain.handle('stats:reset', () => { store.set('stats', {}); store.set('statAwards', {}); store.set('questStatSeen', []); store.set('statsStart', state.today); updateStats(); return {}; });
   ipcMain.handle('open', (_e, url) => {
     url = String(url || '');
     // 노션 페이지 주소는 어디서나 열리는 www.notion.so/<id> 로 통일 (app.notion.com/<id> 는 '페이지 없음'이 뜸)

@@ -68,6 +68,32 @@ console.log('✓ 체크리스트 파싱 테스트 통과');
   assert.strictEqual(ch.length, 0, '같은 항목은 한 번만');
   ch = await st.award({ doneItems: [items[0]], awards, stats, apiKey: '', loadedDates: new Set(['2026-11-09', '2026-11-10']) });
   assert.strictEqual(stats['2026-11-10']['매력'], 0, '체크 풀면 되돌림');
+  // 프로젝트 체크리스트: 체크한 날의 점수로 +1. 처음 보는 프로젝트에 이미 체크돼 있던 것은 점수 없음
+  {
+    const st3 = {}, aw3 = {}, seen = [], here = new Set(), none = new Set();
+    const run = (done, keys, today = '2026-12-03') => st.award({ doneItems: [], awards: aw3, stats: st3, apiKey: '', loadedDates: none, quest: { done, keys: new Set(keys), today, seen, checkedHere: here } });
+    const old = { id: 'qt-1', text: '계약서 작성', q: 'P1' }, now = { id: 'qt-2', text: '견적 요청', q: 'P1' };
+    assert.deepStrictEqual(await run([old], ['P1']), [], '업데이트 전에 체크해 둔 것은 점수 없이 적어만 둠');
+    assert.deepStrictEqual(seen, ['P1']);
+    let q = await run([old, now], ['P1']);
+    assert.deepStrictEqual(q.map((c) => [c.text, c.delta, c.date]), [['견적 요청', 1, '2026-12-03']]);
+    assert.deepStrictEqual(await run([old, now], ['P1'], '2026-12-04'), [], '다음 날 다시 봐도 한 번만');
+    assert.deepStrictEqual(await run([], []), [], '목록을 못 읽은 프로젝트의 점수는 그대로');
+    assert.strictEqual(st3['2026-12-03']['배짱'], 1);
+    q = await run([old], ['P1']);
+    assert.deepStrictEqual(q.map((c) => [c.text, c.delta]), [['견적 요청', -1]], '체크를 풀면 되돌림');
+    assert.deepStrictEqual(await run([], ['P1']), [], '점수 없이 적어 둔 것은 풀어도 깎이지 않음');
+    q = await run([old], ['P1']);
+    assert.strictEqual(q.length, 1, '다시 체크하면 그때는 점수');
+    // 새로 만든 프로젝트: 처음 보는 프로젝트라도 이 앱에서 방금 체크한 건 점수
+    here.add('qt-9');
+    q = await run([old, { id: 'qt-9', text: '자료 조사', q: 'P2' }, { id: 'qt-8', text: '예전에 끝낸 일', q: 'P2' }], ['P1', 'P2']);
+    assert.deepStrictEqual(q.map((c) => c.text), ['자료 조사']);
+    // 날짜별 체크리스트를 다시 셀 때 프로젝트 점수를 건드리지 않음
+    const snap = JSON.stringify(st3);
+    await st.award({ doneItems: [], awards: aw3, stats: st3, apiKey: '', loadedDates: new Set(['2026-12-03', '2026-12-04']) });
+    assert.strictEqual(JSON.stringify(st3), snap);
+  }
   // 번호가 밀린 경우(노션 로그인 쪽: 위 항목을 지우거나 넘김): 같은 날짜·같은 글이면 점수를 뺐다 다시 주지 않음
   {
     const st2 = {}, aw2 = {}, dates = new Set(['2026-11-09']);

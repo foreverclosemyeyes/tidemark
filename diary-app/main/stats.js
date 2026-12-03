@@ -49,24 +49,48 @@ async function claudeClassify(apiKey, texts) {
   return out;
 }
 
-// 완료된 항목 목록 [{id, text, date}] 를 보고 stats/awards 를 갱신. 바뀐 내용을 돌려줌.
-async function award({ doneItems, awards, stats, apiKey, loadedDates }) {
-  const changes = [];
-  // 지금 불러온 날짜의 점수 기록을 지금 목록에 다시 짝지음. 노션 로그인 쪽은 항목 id 가 '그 날짜의 몇 번째'라서
-  // 위 항목을 지우거나 넘기면 번호가 밀린다 → id 만 보면 점수를 뺐다가 다시 주게 됨(포인트업이 또 뜸).
-  // ① id 와 글이 모두 같은 것 ② 같은 날짜·같은 글 ③ id 만 같은 것(글을 고친 경우) 순서로 찾는다.
-  const left = new Map(Object.entries(awards).filter(([, a]) => loadedDates.has(a.date)));
-  for (const id of left.keys()) delete awards[id];
+// 점수 기록(left: id → 기록)을 지금 끝낸 항목들에 다시 짝지음. 짝을 찾은 건 awards 로 옮기고, 못 찾은 항목(새로 끝낸 것)을 돌려줌.
+// 노션 로그인 쪽은 항목 id 가 '몇 번째 줄'이라서 위 항목을 지우거나 넘기면 번호가 밀린다 → id 만 보면 점수를 뺐다가 다시 주게 됨(포인트업이 또 뜸).
+// ① id 와 글이 모두 같은 것 ② 같은 묶음(같은 날짜 / 같은 프로젝트)·같은 글 ③ id 만 같은 것(글을 고친 경우) 순서로 찾는다.
+function rematch(items, left, awards, same) {
   const take = (item, id, a) => { awards[item.id] = { ...a, text: item.text }; left.delete(id); };
-  let rest = doneItems.filter((i) => { const a = left.get(i.id); return a && a.text === i.text ? (take(i, i.id, a), false) : true; });
-  rest = rest.filter((i) => { const hit = [...left].find(([, a]) => a.date === i.date && a.text === i.text); return hit ? (take(i, hit[0], hit[1]), false) : true; });
-  const fresh = rest.filter((i) => { const a = left.get(i.id); return a && a.date === i.date ? (take(i, i.id, a), false) : true; });
-  // 짝을 못 찾은 기록 = 체크가 풀렸거나 없어진 항목 → 되돌리기
-  for (const a of left.values()) {
+  let rest = items.filter((i) => { const a = left.get(i.id); return a && a.text === i.text ? (take(i, i.id, a), false) : true; });
+  rest = rest.filter((i) => { const hit = [...left].find(([, a]) => same(a, i) && a.text === i.text); return hit ? (take(i, hit[0], hit[1]), false) : true; });
+  return rest.filter((i) => { const a = left.get(i.id); return a && same(a, i) ? (take(i, i.id, a), false) : true; });
+}
+
+// 끝낸 항목들을 보고 stats/awards 를 갱신. 바뀐 내용을 돌려줌.
+//   doneItems  [{id, text, date}]  날짜별 체크리스트에서 끝낸 것. loadedDates = 지금 불러온 날짜들
+//   quest      프로젝트 체크리스트 (없으면 건너뜀). 날짜가 없어서 체크한 날(today)의 점수로 준다
+//     done [{id, text, q}] 끝낸 것 (q = 프로젝트 key) · keys = 지금 목록을 읽어 둔 프로젝트들 · today
+//     seen = 전에 본 프로젝트 key 목록(여기서 늘어남) · checkedHere = 이 앱에서 방금 체크한 항목 id 들
+//     처음 보는 프로젝트에 이미 체크돼 있던 항목은 점수 없이 적어만 둔다 (업데이트하자마자 예전 체크가 한꺼번에 점수가 되지 않게)
+async function award({ doneItems, awards, stats, apiKey, loadedDates, quest }) {
+  const changes = [];
+  const undo = (a) => {
+    if (!a.stat) return; // 점수 없이 적어만 둔 기록
     const d = stats[a.date] || {};
     d[a.stat] = Math.max(0, (d[a.stat] || 0) - 1);
     stats[a.date] = d;
     changes.push({ ...a, delta: -1 });
+  };
+  // 날짜별 체크리스트: 지금 불러온 날짜의 기록만 다시 짝지음
+  const left = new Map(Object.entries(awards).filter(([, a]) => !a.q && loadedDates.has(a.date)));
+  for (const id of left.keys()) delete awards[id];
+  const fresh = rematch(doneItems, left, awards, (a, i) => a.date === i.date);
+  for (const a of left.values()) undo(a); // 짝을 못 찾은 기록 = 체크가 풀렸거나 없어진 항목 → 되돌리기
+  // 프로젝트 체크리스트: 지금 읽어 둔 프로젝트의 기록만 다시 짝지음 (목록을 못 읽은 프로젝트·끝나서 사라진 프로젝트의 점수는 그대로)
+  if (quest) {
+    const qLeft = new Map(Object.entries(awards).filter(([, a]) => a.q && quest.keys.has(a.q)));
+    for (const id of qLeft.keys()) delete awards[id];
+    const qFresh = rematch(quest.done, qLeft, awards, (a, i) => a.q === i.q);
+    for (const a of qLeft.values()) undo(a);
+    const seen = new Set(quest.seen);
+    for (const i of qFresh) {
+      if (seen.has(i.q) || quest.checkedHere.has(i.id)) fresh.push({ ...i, date: quest.today });
+      else awards[i.id] = { stat: null, date: quest.today, text: i.text, q: i.q };
+    }
+    for (const k of quest.keys) if (!seen.has(k)) quest.seen.push(k);
   }
   if (fresh.length) {
     let picks = null;
@@ -78,7 +102,7 @@ async function award({ doneItems, awards, stats, apiKey, loadedDates }) {
       const d = stats[item.date] || {};
       d[stat] = (d[stat] || 0) + 1;
       stats[item.date] = d;
-      awards[item.id] = { stat, date: item.date, text: item.text };
+      awards[item.id] = { stat, date: item.date, text: item.text, ...(item.q ? { q: item.q } : {}) };
       changes.push({ stat, date: item.date, text: item.text, delta: 1 });
     });
   }

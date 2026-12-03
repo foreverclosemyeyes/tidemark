@@ -49,6 +49,8 @@ const PROMPT = [
 //   보낸 메일의 실수·이전 안내와 어긋나는 내용 / 기한을 정해 부탁한 일이 실제로 끝났는지 / 새로 온 메일의 기한·답할 것.
 // 새로 말할 게 없으면 NOTHING 이라고만 답하게 해서, 그럴 땐 앱이 아무 말도 띄우지 않는다.
 const NOTHING = 'NOTHING';
+// 정시 체크(메일 점검·할 일 점검)도 그 비서의 말투로 말하게 하는 줄
+const CHECK_TONE = '- 이 알림도 평소 대화와 똑같이 네 말투(말끝·호칭·입버릇)로 말해. 알림이라고 보고서나 안내문처럼 딱딱하게 쓰지 마. 사실은 그대로, 말투만 너답게.';
 function checkPrompt(sinceISO, alerts = []) {
   const since = Math.floor(new Date(sinceISO).getTime() / 1000);
   const said = alerts.slice(-25).map((a) => `- (${String(a.at).slice(5, 16).replace('T', ' ')}) ${String(a.text).replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
@@ -67,7 +69,8 @@ function checkPrompt(sinceISO, alerts = []) {
     '[말하는 규칙]',
     '- 알릴 가치가 있는 것만, 많아도 3건. 건마다 무슨 메일인지(상대·제목)와 무엇이 문제인지, 그리고 다음에 할 행동 하나를 두 문장 안에.',
     '- 말풍선에 그대로 보이니까 **굵게** 같은 서식 기호나 번호 목록 없이, 건마다 줄만 바꿔서 써.',
-    '- 메일에서 확인한 사실과 확인하지 못한 것을 구분해. 예: "완료 회신은 아직 없어. 미발행으로 단정할 수는 없어."',
+    '- 메일에서 확인한 사실과 확인하지 못한 것을 구분해. (완료 회신이 아직 없다는 것과, 그렇다고 안 했다고 단정할 수는 없다는 것을 나눠서 말하기)',
+    CHECK_TONE,
     '- 문제없는 메일은 언급하지 마. 칭찬·격려·오늘 할 일 정리·업무 리마인드는 하지 마. 이 체크는 메일만 본다.',
     '- [이미 알린 내용]에 있는 건은 다시 말하지 마. 예외는 둘뿐: 그 뒤로 완료됐거나 새 답장이 왔을 때, 또는 기한이 2시간 안으로 다가왔는데 아직 완료가 확인되지 않았을 때 딱 한 번.',
     `- 새로 말할 게 하나도 없으면 다른 말 없이 정확히 ${NOTHING} 이라고만 답해.`,
@@ -144,4 +147,4 @@ async function probe(bin, model, server, env) {
   return first.retry ? runProbe(bin, model, first.retry, env) : first;
 }
 
-module.exports = { DEFAULT_SERVER, PROMPT, PROBE_PROMPT, NOTHING, checkPrompt, rules, cliArgs, childEnv, summarizeProbe, probe };
+module.exports = { DEFAULT_SERVER, PROMPT, CHECK_TONE, PROBE_PROMPT, NOTHING, checkPrompt, rules, cliArgs, childEnv, summarizeProbe, probe };
