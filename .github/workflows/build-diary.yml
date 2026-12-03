@@ -36,6 +36,27 @@ jobs:
           cache-dependency-path: diary-app/package-lock.json
       - run: npm ci
       - run: npm test
+      # Mac: 늘 같은 서명으로 서명할 준비 (업데이트할 때마다 키체인 암호 창이 뜨지 않게. 자세한 건 diary-app/build/resign.js)
+      # 저장소 설정의 비밀 값 MAC_SIGN_P12 가 있을 때만 함. 없으면 전처럼 빌드마다 다른 서명(ad-hoc)
+      - name: Mac 서명 준비
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          MAC_SIGN_P12: ${{ secrets.MAC_SIGN_P12 }} # 이 단계에만 넘김 (다른 단계·설치되는 패키지가 읽지 못하게)
+        run: |
+          if [ -z "$MAC_SIGN_P12" ]; then echo "비밀 값 MAC_SIGN_P12 가 없어 전처럼 ad-hoc 서명으로 만듭니다."; exit 0; fi
+          KC="$RUNNER_TEMP/sign.keychain-db"
+          echo "$MAC_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p ci "$KC"
+          security import "$RUNNER_TEMP/sign.p12" -k "$KC" -P workdiary -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/sign.p12"
+          security find-identity -p codesigning "$KC" || true
+          echo "MAC_SIGN_IDENTITY=WorkDiary Self Signed" >> "$GITHUB_ENV"
+          echo "MAC_SIGN_KEYCHAIN=$KC" >> "$GITHUB_ENV"
       - name: 설치 파일 만들기
         shell: bash
         run: npx electron-builder ${{ matrix.target }} --publish never -c.extraMetadata.version=1.0.${{ github.run_number }}
@@ -48,7 +69,8 @@ jobs:
           for APP in dist/mac*/*.app; do
             echo "== $APP"
             codesign --verify --deep --strict --verbose=2 "$APP"; echo "codesign exit=$?"
-            codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier|Format" 
+            codesign -dv "$APP" 2>&1 | grep -E "Signature|Identifier|Format|Authority|TeamIdentifier"
+            codesign -d -r- "$APP" 2>&1 | grep -E "designated" # 키체인이 기억하는 '앱의 신원'. 빌드마다 같아야 암호 창이 다시 안 뜸
           done
           APP=$(ls -d dist/mac-arm64/*.app | head -1)
           EXE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Contents/Info.plist")

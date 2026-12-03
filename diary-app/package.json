@@ -42,6 +42,7 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "afterSign": "build/resign.js",
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "build/icon.png",
