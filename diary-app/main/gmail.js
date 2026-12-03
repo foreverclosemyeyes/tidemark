@@ -49,9 +49,19 @@ const PROMPT = [
 //   보낸 메일의 실수·이전 안내와 어긋나는 내용 / 기한을 정해 부탁한 일이 실제로 끝났는지 / 새로 온 메일의 기한·답할 것.
 // 새로 말할 게 없으면 NOTHING 이라고만 답하게 해서, 그럴 땐 앱이 아무 말도 띄우지 않는다.
 const NOTHING = 'NOTHING';
+// 새로 말할 게 없을 때의 답. 자동 체크면 NOTHING 만(앱이 아무 말도 안 띄움),
+// 사용자가 '지금 확인해줘'를 직접 눌렀으면 NOTHING 다음 줄에 그 비서의 말투로 한마디 (앱이 그 한마디를 띄움)
+const nothingRule = (manual) => (manual
+  ? `- 새로 말할 게 하나도 없으면 첫 줄에 정확히 ${NOTHING} 이라고 쓰고, 다음 줄에 "따로 알릴 게 없다"는 말을 네 말투로 딱 한 문장만 써. (내가 방금 직접 확인해 달라고 누른 거라 대답은 들어야 해.)`
+  : `- 새로 말할 게 하나도 없으면 다른 말 없이 정확히 ${NOTHING} 이라고만 답해.`);
+// 답이 '새로 말할 게 없음'인지. 맞으면 { say: 덧붙인 한마디(없으면 '') }, 아니면 null
+function nothingOf(text) {
+  const m = String(text || '').match(new RegExp('^\\W*' + NOTHING + '\\b[\\s.:：*_\\-–—]*([\\s\\S]*)$', 'i'));
+  return m ? { say: m[1].replace(/\s+/g, ' ').trim() } : null;
+}
 // 정시 체크(메일 점검·할 일 점검)도 그 비서의 말투로 말하게 하는 줄
 const CHECK_TONE = '- 이 알림도 평소 대화와 똑같이 네 말투(말끝·호칭·입버릇)로 말해. 알림이라고 보고서나 안내문처럼 딱딱하게 쓰지 마. 사실은 그대로, 말투만 너답게.';
-function checkPrompt(sinceISO, alerts = []) {
+function checkPrompt(sinceISO, alerts = [], manual = false) {
   const since = Math.floor(new Date(sinceISO).getTime() / 1000);
   const said = alerts.slice(-25).map((a) => `- (${String(a.at).slice(5, 16).replace('T', ' ')}) ${String(a.text).replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
   return [
@@ -73,7 +83,7 @@ function checkPrompt(sinceISO, alerts = []) {
     CHECK_TONE,
     '- 문제없는 메일은 언급하지 마. 칭찬·격려·오늘 할 일 정리·업무 리마인드는 하지 마. 이 체크는 메일만 본다.',
     '- [이미 알린 내용]에 있는 건은 다시 말하지 마. 예외는 둘뿐: 그 뒤로 완료됐거나 새 답장이 왔을 때, 또는 기한이 2시간 안으로 다가왔는데 아직 완료가 확인되지 않았을 때 딱 한 번.',
-    `- 새로 말할 게 하나도 없으면 다른 말 없이 정확히 ${NOTHING} 이라고만 답해.`,
+    nothingRule(manual),
     said ? `\n[이미 알린 내용]\n${said}` : '',
   ].join('\n');
 }
@@ -147,4 +157,4 @@ async function probe(bin, model, server, env) {
   return first.retry ? runProbe(bin, model, first.retry, env) : first;
 }
 
-module.exports = { DEFAULT_SERVER, PROMPT, CHECK_TONE, PROBE_PROMPT, NOTHING, checkPrompt, rules, cliArgs, childEnv, summarizeProbe, probe };
+module.exports = { DEFAULT_SERVER, PROMPT, CHECK_TONE, PROBE_PROMPT, NOTHING, nothingRule, nothingOf, checkPrompt, rules, cliArgs, childEnv, summarizeProbe, probe };

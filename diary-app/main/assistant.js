@@ -117,15 +117,16 @@ function systemPrompt(persona, ctx) {
 }
 
 // 정시 체크(메일 연동이 꺼져 있을 때): 지난번과 달라진 것만 말하고, 없으면 NOTHING → 앱이 아무 말도 띄우지 않음
-const CHECK_PROMPT = [
+// manual = 사용자가 '지금 확인해줘'를 직접 누른 경우 (새로 말할 게 없어도 그 비서의 말투로 한마디는 함)
+const checkPrompt = (manual) => [
   '[자동 정시 체크] 오늘 업무 상황에서 지난번 체크 뒤로 달라진 것만 짧게 알려 줘.',
   '- 1~2문장, 목록 없이.',
   gmail.CHECK_TONE,
   '- [지난 대화]에서 이미 말한 할 일·마감은 다시 말하지 마. 같은 리마인드를 반복하지 마.',
   '- 새로 끝낸 일, 새로 생긴 일, 오늘이 마감인데 아직 말한 적 없는 업무만 언급.',
-  `- 새로 말할 게 없으면 다른 말 없이 정확히 ${gmail.NOTHING} 이라고만 답해.`,
+  gmail.nothingRule(manual),
 ].join('\n');
-const isNothing = (text) => new RegExp(`^\\W*${gmail.NOTHING}\\W*$`, 'i').test(String(text || ''));
+const CHECK_PROMPT = checkPrompt(false); // 대화 기록에는 이 글로 남김
 
 // 저장된 대화를 API 형식으로 (user/assistant 번갈아, user 로 시작)
 function toMessages(history) {
@@ -236,13 +237,17 @@ async function ask(apiKey, persona, ctx, history, userText) {
 // 돌려주는 값의 nothing: true → 새로 말할 게 없음
 async function generate(apiKey, persona, ctx, history = [], opts = {}) {
   let raw;
-  if (opts.gmail && await findClaudeCli()) raw = await askViaCli(persona, ctx, history, gmail.checkPrompt(opts.gmail.since, opts.gmail.alerts), opts);
-  else if (apiKey) raw = await ask(apiKey, persona, ctx, history, CHECK_PROMPT);
-  else if (await findClaudeCli()) raw = await askViaCli(persona, ctx, history, CHECK_PROMPT);
+  if (opts.gmail && await findClaudeCli()) raw = await askViaCli(persona, ctx, history, gmail.checkPrompt(opts.gmail.since, opts.gmail.alerts, opts.manual), opts);
+  else if (apiKey) raw = await ask(apiKey, persona, ctx, history, checkPrompt(opts.manual));
+  else if (await findClaudeCli()) raw = await askViaCli(persona, ctx, history, checkPrompt(opts.manual));
   else return fallbackMessage(ctx, persona);
   if (!raw) return fallbackMessage(ctx, persona);
   const m = splitMood(raw), { text, notes } = splitMemory(m.text);
-  if (isNothing(text)) return { text: '', nothing: true, source: 'claude', name: persona.name };
+  const no = gmail.nothingOf(text);
+  if (no) {
+    const say = splitMood(no.say); // 표정 꼬리표를 NOTHING 다음 줄에 붙이는 경우가 많음
+    return { text: '', nothing: true, say: say.text, mood: say.mood || m.mood, source: 'claude', name: persona.name };
+  }
   return { text, mood: m.mood, notes, source: 'claude', name: persona.name };
 }
 

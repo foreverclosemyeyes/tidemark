@@ -435,7 +435,7 @@ async function runAssistant({ notify, auto = false }) {
   if (!auto) push('assistant', { thinking: true }); // 자동 체크는 말할 게 있을 때만 나타남
   let msg;
   try {
-    msg = await assistant.generate(secrets.get('anthropic'), who, ctx, chatHistoryFor(who.id), st.gmail ? { gmail: { server: st.gmailServer, since, alerts: store.get('mailAlerts', []) } } : {});
+    msg = await assistant.generate(secrets.get('anthropic'), who, ctx, chatHistoryFor(who.id), { manual: !auto, ...(st.gmail ? { gmail: { server: st.gmailServer, since, alerts: store.get('mailAlerts', []) } } : {}) });
     if (st.gmail && msg.source === 'claude') setSettings({ lastMailCheck: started });
     remember(who.id, msg.notes);
     // 메일 점검에서 알린 내용을 적어 둠 → 다음 점검 때 같은 얘기를 반복하지 않게
@@ -449,7 +449,10 @@ async function runAssistant({ notify, auto = false }) {
   if (msg.nothing) {
     // 새로 말할 게 없음: 자동 체크면 아무것도 띄우지 않고, 직접 눌렀을 때만 한 줄로 알림
     if (auto) return null;
-    msg = { text: st.gmail ? '지난 확인 뒤로 메일함에 따로 볼 건 없습니다.' : '지난번과 달라진 건 없습니다.', source: 'local', name: who.name };
+    // 비서가 자기 말투로 덧붙인 한마디를 띄움. 없으면(예전 방식의 답) 말투의 반말·존댓말만 맞춘 문장
+    const casual = /반말/.test(who.tone);
+    const plain = st.gmail ? (casual ? '지난 확인 뒤로 메일함에 따로 볼 건 없어.' : '지난 확인 뒤로 메일함에 따로 볼 건 없습니다.') : (casual ? '지난번이랑 달라진 건 없어.' : '지난번과 달라진 건 없습니다.');
+    msg = { text: msg.say || plain, mood: msg.mood, source: 'local', name: who.name };
   }
   msg.at = new Date().toISOString();
   store.set('lastAssistant', msg);

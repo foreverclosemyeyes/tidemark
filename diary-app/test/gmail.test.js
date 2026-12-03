@@ -59,6 +59,14 @@ const cp = gmail.checkPrompt('2026-11-13T07:00:00.000Z', [{ at: '2026-11-13T06:0
 assert.ok(cp.includes('after:1794553200') && cp.includes('MBC 세금계산서 완료 회신 아직 없음') && cp.includes(gmail.NOTHING));
 assert.ok(cp.includes('업무 리마인드는 하지 마'));
 assert.ok(!gmail.checkPrompt('2026-11-13T07:00:00.000Z').includes('[이미 알린 내용]\n-'), '알린 게 없으면 목록도 없음');
+// 새로 말할 게 없을 때: 자동 체크는 NOTHING 만, 직접 누른 확인은 NOTHING 다음 줄에 그 비서 말투의 한마디
+assert.ok(cp.includes('다른 말 없이 정확히 NOTHING 이라고만'));
+assert.ok(gmail.checkPrompt('2026-11-13T07:00:00.000Z', [], true).includes('네 말투로 딱 한 문장'));
+assert.deepStrictEqual(gmail.nothingOf('NOTHING'), { say: '' });
+assert.deepStrictEqual(gmail.nothingOf('**NOTHING**'), { say: '' });
+assert.deepStrictEqual(gmail.nothingOf('NOTHING\n하아… 딱히 달라진 건 없네.'), { say: '하아… 딱히 달라진 건 없네.' });
+assert.strictEqual(gmail.nothingOf('거래처 메일 답장도 끝냈네.'), null);
+assert.strictEqual(gmail.nothingOf('NOTHINGNESS'), null);
 
 // 답변 끝의 [기억: …] 줄은 떼어서 따로 저장
 const { splitMemory } = require('../main/assistant');
